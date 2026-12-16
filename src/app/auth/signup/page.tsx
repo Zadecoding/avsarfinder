@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { UserPlus } from "lucide-react";
 import {
   createBrowserSupabaseClient,
@@ -51,6 +52,22 @@ export default function SignUpPage() {
   return (
     <div className="mx-auto max-w-md px-4 py-16">
       <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+        <div className="mb-6 flex flex-col items-center border-b border-slate-100 pb-5 text-center">
+          <Link href="/" className="inline-flex items-center">
+            <Image
+              src="/logo.png"
+              alt="Avsarfinder"
+              width={168}
+              height={36}
+              loading="eager"
+              className="h-8 w-auto object-contain"
+            />
+          </Link>
+          <p className="mt-1.5 text-[11px] font-medium tracking-wide text-slate-500">
+            Find the best avsar for you
+          </p>
+        </div>
+
         <div className="flex items-center gap-2 text-[#0b192c]">
           <UserPlus className="h-5 w-5 text-blue-600" />
           <h1 className="text-xl font-extrabold">Create AvsarFinder Account</h1>
