@@ -3,7 +3,124 @@
 import React, { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Search } from "lucide-react";
+import {
+  ArrowRight,
+  Award,
+  BookOpen,
+  Briefcase,
+  Compass,
+  FileText,
+  GraduationCap,
+  Landmark,
+  Search,
+} from "lucide-react";
+
+const FLOATING_HERO_ICONS = [
+  {
+    id: "books-left",
+    Icon: BookOpen,
+    position: "left-[5%] top-[14%] sm:left-[7%] sm:top-[18%]",
+    size: "h-11 w-11 sm:h-14 sm:w-14",
+    iconSize: "h-5 w-5 sm:h-7 sm:w-7",
+    color: "text-sky-300 border-sky-300/25 bg-sky-400/10",
+    bounceHeight: 26,
+    duration: 2.6,
+    delay: 0.1,
+    rotate: [-6, 4, -6],
+    mobileVisible: true,
+  },
+  {
+    id: "grad-top-right",
+    Icon: GraduationCap,
+    position: "right-[6%] top-[12%] sm:right-[9%] sm:top-[16%]",
+    size: "h-11 w-11 sm:h-14 sm:w-14",
+    iconSize: "h-5 w-5 sm:h-7 sm:w-7",
+    color: "text-blue-200 border-blue-300/25 bg-blue-400/10",
+    bounceHeight: 24,
+    duration: 2.9,
+    delay: 0.45,
+    rotate: [6, -5, 6],
+    mobileVisible: true,
+  },
+  {
+    id: "briefcase-mid-left",
+    Icon: Briefcase,
+    position: "hidden sm:flex left-[13%] top-[54%] lg:left-[15%]",
+    size: "h-12 w-12 lg:h-13 lg:w-13",
+    iconSize: "h-6 w-6",
+    color: "text-indigo-200 border-indigo-300/25 bg-indigo-400/10",
+    bounceHeight: 22,
+    duration: 2.4,
+    delay: 0.75,
+    rotate: [-4, 6, -4],
+    mobileVisible: false,
+  },
+  {
+    id: "landmark-mid-right",
+    Icon: Landmark,
+    position: "hidden sm:flex right-[12%] top-[52%] lg:right-[15%]",
+    size: "h-12 w-12 lg:h-13 lg:w-13",
+    iconSize: "h-6 w-6",
+    color: "text-cyan-200 border-cyan-300/25 bg-cyan-400/10",
+    bounceHeight: 25,
+    duration: 2.75,
+    delay: 0.3,
+    rotate: [5, -4, 5],
+    mobileVisible: false,
+  },
+  {
+    id: "award-bottom-left",
+    Icon: Award,
+    position: "hidden md:flex left-[6%] bottom-[18%] lg:left-[9%]",
+    size: "h-11 w-11",
+    iconSize: "h-5 w-5",
+    color: "text-amber-200 border-amber-300/20 bg-amber-400/10",
+    bounceHeight: 20,
+    duration: 2.55,
+    delay: 0.9,
+    rotate: [-8, 5, -8],
+    mobileVisible: false,
+  },
+  {
+    id: "notice-bottom-right",
+    Icon: FileText,
+    position: "hidden md:flex right-[6%] bottom-[16%] lg:right-[9%]",
+    size: "h-11 w-11",
+    iconSize: "h-5 w-5",
+    color: "text-emerald-200 border-emerald-300/20 bg-emerald-400/10",
+    bounceHeight: 22,
+    duration: 2.85,
+    delay: 0.6,
+    rotate: [6, -6, 6],
+    mobileVisible: false,
+  },
+  {
+    id: "compass-top-mid-left",
+    Icon: Compass,
+    position: "hidden lg:flex left-[22%] top-[14%]",
+    size: "h-10 w-10",
+    iconSize: "h-5 w-5",
+    color: "text-sky-200 border-sky-300/20 bg-sky-400/10",
+    bounceHeight: 18,
+    duration: 2.3,
+    delay: 1.1,
+    rotate: [-10, 10, -10],
+    mobileVisible: false,
+  },
+  {
+    id: "books-top-mid-right",
+    Icon: BookOpen,
+    position: "hidden lg:flex right-[22%] top-[16%]",
+    size: "h-10 w-10",
+    iconSize: "h-5 w-5",
+    color: "text-blue-200 border-blue-300/20 bg-blue-400/10",
+    bounceHeight: 19,
+    duration: 2.5,
+    delay: 0.2,
+    rotate: [8, -6, 8],
+    mobileVisible: false,
+  },
+];
 
 function subscribeNoop() {
   return () => {};
@@ -50,6 +167,71 @@ export function HeroSearch() {
         transition={{ duration: 10, repeat: Infinity, ease: "easeInOut", delay: 1 }}
         className="pointer-events-none absolute -bottom-24 -right-24 h-96 w-96 rounded-full bg-sky-400/20 blur-3xl"
       />
+
+      {/* Bouncing website-themed icons (books, graduation, jobs, schemes, awards) */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        {FLOATING_HERO_ICONS.map((item) => {
+          const { Icon } = item;
+          return (
+            <motion.div
+              key={item.id}
+              initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.6 }}
+              animate={{ opacity: item.mobileVisible ? 0.85 : 0.9, scale: 1 }}
+              transition={{ duration: 0.5, delay: baseDelay + item.delay * 0.2 }}
+              className={`absolute ${item.position} flex flex-col items-center`}
+            >
+              <motion.div
+                animate={
+                  prefersReducedMotion
+                    ? undefined
+                    : {
+                        y: [0, item.bounceHeight, -4, item.bounceHeight * 0.45, 0],
+                        scaleY: [1, 0.86, 1.07, 0.94, 1],
+                        scaleX: [1, 1.1, 0.95, 1.04, 1],
+                        rotate: item.rotate,
+                      }
+                }
+                transition={{
+                  duration: item.duration,
+                  repeat: Infinity,
+                  repeatDelay: 0.15,
+                  delay: item.delay,
+                  times: [0, 0.38, 0.62, 0.8, 1],
+                  ease: [
+                    [0.5, 0, 0.75, 0],
+                    [0.2, 0.8, 0.3, 1],
+                    [0.5, 0, 0.75, 0],
+                    [0.25, 0.8, 0.35, 1],
+                  ],
+                }}
+                className={`flex items-center justify-center rounded-2xl border shadow-[0_10px_28px_-8px_rgba(56,189,248,0.35)] backdrop-blur-sm ${item.size} ${item.color}`}
+              >
+                <Icon className={item.iconSize} />
+              </motion.div>
+
+              {/* Soft shadow pulse underneath reacting to the ball bounce */}
+              <motion.span
+                animate={
+                  prefersReducedMotion
+                    ? undefined
+                    : {
+                        scaleX: [0.65, 1.15, 0.6, 0.95, 0.65],
+                        opacity: [0.22, 0.5, 0.18, 0.38, 0.22],
+                      }
+                }
+                transition={{
+                  duration: item.duration,
+                  repeat: Infinity,
+                  repeatDelay: 0.15,
+                  delay: item.delay,
+                  times: [0, 0.38, 0.62, 0.8, 1],
+                }}
+                className="mt-2 h-1.5 w-7 rounded-full bg-sky-300/30 blur-[2px]"
+              />
+            </motion.div>
+          );
+        })}
+      </div>
 
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl text-center">
