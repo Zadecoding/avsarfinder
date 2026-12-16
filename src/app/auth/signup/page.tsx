@@ -43,9 +43,7 @@ export default function SignUpPage() {
     if (signUpErr) {
       setError(signUpErr.message);
     } else {
-      setMessage(
-        "Account created! Check your email for confirmation (if email verification is enabled in Supabase) or sign in directly."
-      );
+      setMessage("Account created! Check your email for confirmation.");
     }
   }
 
