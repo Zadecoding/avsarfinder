@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Bell,
@@ -9,6 +9,7 @@ import {
   CheckCheck,
   Compass,
   History,
+  Loader2,
   UserCheck,
 } from "lucide-react";
 import { OpportunityCard } from "@/components/opportunities/OpportunityCard";
@@ -17,6 +18,7 @@ import type {
   DashboardMatchedOpportunity,
   PersonalizedDashboardSections,
 } from "@/lib/matching/profile-filter";
+import { buildPersonalizedDashboardSections } from "@/lib/matching/sections-builder";
 
 interface NotificationRow {
   id: string;
@@ -39,6 +41,8 @@ interface DashboardClientProps {
   fullName: string;
   profileCompletion: number;
   sections: PersonalizedDashboardSections;
+  initialAllMatched: DashboardMatchedOpportunity[];
+  needsLiveHydration?: boolean;
   savedOpportunities: EnrichedOpportunity[];
   notifications: NotificationRow[];
   searchHistory: SearchHistoryRow[];
@@ -64,13 +68,41 @@ export function DashboardClient({
   userEmail,
   fullName,
   profileCompletion,
-  sections,
+  sections: initialSections,
+  initialAllMatched,
+  needsLiveHydration = false,
   savedOpportunities,
   notifications: initialNotifications,
   searchHistory,
 }: DashboardClientProps) {
   const [notifications, setNotifications] = useState(initialNotifications);
+  const [sections, setSections] = useState(initialSections);
+  const [syncingLive, setSyncingLive] = useState(needsLiveHydration);
   const [activeSection, setActiveSection] = useState<SectionKey>("bestMatching");
+
+  useEffect(() => {
+    if (!needsLiveHydration) return;
+    const controller = new AbortController();
+
+    fetch("/api/search", { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { results?: DashboardMatchedOpportunity[] } | null) => {
+        if (!json?.results || json.results.length === 0) return;
+        const seenUrls = new Set<string>();
+        const merged = [...initialAllMatched, ...json.results].filter((item) => {
+          if (seenUrls.has(item.opportunity.canonicalUrl)) return false;
+          seenUrls.add(item.opportunity.canonicalUrl);
+          return true;
+        });
+        setSections(buildPersonalizedDashboardSections(merged));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!controller.signal.aborted) setSyncingLive(false);
+      });
+
+    return () => controller.abort();
+  }, [needsLiveHydration, initialAllMatched]);
 
   const activeItems: DashboardMatchedOpportunity[] = sections[activeSection] ?? [];
   const unreadCount = notifications.filter((n) => !n.is_read).length;
@@ -85,20 +117,20 @@ export function DashboardClient({
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex flex-col justify-between gap-4 rounded-3xl bg-[#0b192c] p-6 text-white sm:flex-row sm:items-center sm:p-8">
-        <div>
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <div className="flex flex-col justify-between gap-4 rounded-3xl bg-[#0b192c] p-5 text-white sm:flex-row sm:items-center sm:p-8">
+        <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wider text-blue-300">
             Personalized Opportunities
           </p>
-          <h1 className="mt-1 text-2xl font-extrabold sm:text-3xl">
+          <h1 className="mt-1 text-xl font-extrabold sm:text-3xl">
             Welcome{fullName ? `, ${fullName}` : ""}
           </h1>
-          <p className="mt-1 text-xs text-slate-300">{userEmail}</p>
+          <p className="mt-1 break-all text-xs text-slate-300">{userEmail}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="rounded-2xl border border-slate-700 bg-slate-900/60 px-4 py-2.5">
+          <div className="rounded-2xl border border-slate-700 bg-slate-900/60 px-4 py-2">
             <p className="text-[11px] text-slate-400">Profile Completion</p>
             <p className="text-lg font-bold text-blue-300">{profileCompletion}%</p>
           </div>
@@ -112,46 +144,51 @@ export function DashboardClient({
       </div>
 
       {/* KPI Cards */}
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
           <p className="text-xs font-semibold text-slate-500">Eligible Opportunities</p>
           <p className="mt-1 text-2xl font-extrabold text-emerald-700">
             {sections.eligible.length}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
           <p className="text-xs font-semibold text-slate-500">Potential Matches</p>
           <p className="mt-1 text-2xl font-extrabold text-blue-700">
             {sections.potentialMatches.length}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
           <p className="text-xs font-semibold text-slate-500">Closing Within 7 Days</p>
           <p className="mt-1 text-2xl font-extrabold text-rose-600">
             {sections.closingSoon.length}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
           <p className="text-xs font-semibold text-slate-500">Unread Alerts</p>
           <p className="mt-1 text-2xl font-extrabold text-amber-600">{unreadCount}</p>
         </div>
       </div>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-12">
-        <div className="space-y-8 lg:col-span-8">
+        <div className="min-w-0 space-y-8 lg:col-span-8">
           {/* 11 Personalized Opportunity Sections */}
           <section>
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-lg font-bold text-[#0b192c]">
-                <Compass className="h-5 w-5 text-blue-600" />
-                Personalized Discovery Sections
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-base font-bold text-[#0b192c] sm:text-lg">
+                <Compass className="h-5 w-5 shrink-0 text-blue-600" />
+                <span>Personalized Discovery Sections</span>
+                {syncingLive && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-blue-700">
+                    <Loader2 className="h-3 w-3 animate-spin" /> Syncing live...
+                  </span>
+                )}
               </h2>
               <Link href="/discover" className="text-xs font-semibold text-blue-700 hover:underline">
                 Full Search Explorer
               </Link>
             </div>
 
-            <div className="mb-5 flex flex-wrap gap-1.5">
+            <div className="mb-5 flex gap-1.5 overflow-x-auto pb-2 sm:flex-wrap sm:overflow-visible sm:pb-0">
               {SECTION_TABS.map((tab) => {
                 const active = activeSection === tab.key;
                 const count = sections[tab.key]?.length ?? 0;
@@ -160,7 +197,7 @@ export function DashboardClient({
                     key={tab.key}
                     type="button"
                     onClick={() => setActiveSection(tab.key)}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                       active
                         ? "bg-[#0b192c] text-white"
                         : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"

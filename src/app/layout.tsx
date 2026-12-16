@@ -86,13 +86,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body
-        className="min-h-full flex flex-col bg-slate-50/90 text-slate-900 font-sans selection:bg-blue-100 selection:text-blue-900"
+        className="min-h-full flex flex-col overflow-x-clip bg-slate-50/90 text-slate-900 font-sans selection:bg-blue-100 selection:text-blue-900"
         suppressHydrationWarning
       >
         <Suspense fallback={<div className="h-16 border-b border-slate-200 bg-white" />}>
           <Navbar />
         </Suspense>
-        <main className="flex-1">{children}</main>
+        <main className="min-w-0 flex-1">{children}</main>
         <Footer />
       </body>
     </html>

@@ -35,18 +35,17 @@ function LoginForm() {
       email,
       password,
     });
-    setLoading(false);
     if (authErr) {
+      setLoading(false);
       setError(authErr.message);
     } else {
-      router.push(nextPath);
-      router.refresh();
+      router.replace(nextPath);
     }
   }
 
   return (
-    <div className="mx-auto max-w-md px-4 py-16">
-      <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+    <div className="mx-auto max-w-md px-4 py-8 sm:py-16">
+      <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
         <div className="mb-6 flex flex-col items-center border-b border-slate-100 pb-5 text-center">
           <Link href="/" className="inline-flex items-center">
             <Image

@@ -138,13 +138,13 @@ export default function AboutPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <article className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm sm:p-10">
+      <article className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-10">
         <header>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
             <Compass className="h-3.5 w-3.5" /> Find the best avsar for you

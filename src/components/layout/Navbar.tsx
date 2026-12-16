@@ -54,8 +54,8 @@ export function Navbar() {
       setIsAdmin(Boolean(adminRow?.role));
     }
 
-    supabase.auth.getUser().then(({ data }) => {
-      syncUserAndRole(data.user?.id, data.user?.email);
+    supabase.auth.getSession().then(({ data }) => {
+      syncUserAndRole(data.session?.user?.id, data.session?.user?.email);
     });
 
     const {
@@ -102,6 +102,7 @@ export function Navbar() {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={item.href === "/dashboard" || item.href === "/admin" ? false : undefined}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                   active
                     ? "bg-blue-50 text-blue-700"
@@ -168,6 +169,7 @@ export function Navbar() {
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={item.href === "/dashboard" || item.href === "/admin" ? false : undefined}
                   onClick={() => setMobileOpen(false)}
                   className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
                 >
@@ -178,23 +180,40 @@ export function Navbar() {
             })}
             <div className="mt-2 border-t border-slate-100 pt-2">
               {userEmail ? (
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50"
-                >
-                  <LogOut className="h-4 w-4" />
-                  Sign out ({userEmail})
-                </button>
+                <div className="space-y-1">
+                  <p className="truncate px-3 py-1 text-xs font-medium text-slate-500">
+                    {userEmail}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      void handleSignOut();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Sign out
+                  </button>
+                </div>
               ) : (
-                <Link
-                  href="/auth/login"
-                  onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-2 rounded-lg bg-[#0b192c] px-3 py-2 text-sm font-semibold text-white"
-                >
-                  <LogIn className="h-4 w-4" />
-                  Sign in / Register
-                </Link>
+                <div className="flex flex-col gap-2">
+                  <Link
+                    href="/auth/login"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <LogIn className="h-4 w-4" />
+                    Sign in
+                  </Link>
+                  <Link
+                    href="/profile"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center justify-center rounded-lg bg-[#0b192c] px-3 py-2 text-sm font-semibold text-white"
+                  >
+                    Check Eligibility
+                  </Link>
+                </div>
               )}
             </div>
           </div>

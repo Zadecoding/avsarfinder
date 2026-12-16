@@ -105,7 +105,7 @@ async function OpportunityDetailContent({
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -118,7 +118,7 @@ async function OpportunityDetailContent({
         <ArrowLeft className="h-4 w-4" /> Back to Discovery Explorer
       </Link>
 
-      <article className="mt-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <article className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-[#0b192c] px-3 py-1 text-xs font-semibold text-white">
             {typeMeta.label}
@@ -132,10 +132,10 @@ async function OpportunityDetailContent({
           </span>
         </div>
 
-        <h1 className="mt-4 text-2xl font-extrabold text-[#0b192c] sm:text-3xl">
+        <h1 className="mt-4 break-words text-xl font-extrabold text-[#0b192c] sm:text-3xl">
           {opportunity.title}
         </h1>
-        <p className="mt-1 text-base font-semibold text-slate-600">
+        <p className="mt-1 break-words text-sm font-semibold text-slate-600 sm:text-base">
           {opportunity.authorityName}
           {opportunity.departmentName ? ` — ${opportunity.departmentName}` : ""}
         </p>
@@ -200,7 +200,7 @@ async function OpportunityDetailContent({
                     <dt className="uppercase tracking-wide text-slate-500">
                       {key.replace(/_/g, " ")}
                     </dt>
-                    <dd className="mt-0.5 font-semibold text-slate-800">
+                    <dd className="mt-0.5 break-words font-semibold text-slate-800">
                       {typeof val === "object" ? JSON.stringify(val) : String(val)}
                     </dd>
                   </div>
@@ -251,7 +251,7 @@ async function OpportunityDetailContent({
         </section>
 
         {/* Official External Links */}
-        <div className="mt-8 flex flex-wrap gap-3">
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <a
             href={
               opportunity.officialApplicationUrl ||
@@ -260,7 +260,7 @@ async function OpportunityDetailContent({
             }
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 rounded-xl bg-[#0b192c] px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0b192c] px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 sm:w-auto"
           >
             Apply on Official Site <ExternalLink className="h-4 w-4" />
           </a>
@@ -271,7 +271,7 @@ async function OpportunityDetailContent({
                 href={opportunity.officialNotificationUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 sm:w-auto"
               >
                 Official Notification <ExternalLink className="h-4 w-4 text-blue-600" />
               </a>
@@ -281,7 +281,7 @@ async function OpportunityDetailContent({
               href={opportunity.pdfUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 sm:w-auto"
             >
               <FileText className="h-4 w-4 text-blue-600" /> View Official PDF
             </a>

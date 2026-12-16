@@ -215,7 +215,6 @@ export function ProfileFormClient({
             : "Profile saved! Finding matching opportunities for you..."
         );
         router.push(buildDiscoverUrl());
-        router.refresh();
       }
     } catch {
       setErrorMessage("Network error while saving profile.");
@@ -225,7 +224,7 @@ export function ProfileFormClient({
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <h1 className="text-2xl font-extrabold text-[#0b192c] sm:text-3xl">
@@ -237,12 +236,12 @@ export function ProfileFormClient({
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
+        <div className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm sm:w-auto">
           <div className="flex items-center justify-between gap-4 text-xs font-semibold text-slate-700">
             <span>Profile Completion</span>
             <span className="text-blue-700">{completion}%</span>
           </div>
-          <div className="mt-1.5 h-2 w-44 overflow-hidden rounded-full bg-slate-100">
+          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100 sm:w-44">
             <div
               className="h-full rounded-full bg-blue-600 transition-all"
               style={{ width: `${completion}%` }}
@@ -254,7 +253,7 @@ export function ProfileFormClient({
       <div className="mt-8 grid gap-8 lg:grid-cols-12">
         <form
           onSubmit={handleSubmit(onSubmit)}
-          className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-8"
+          className="space-y-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 lg:col-span-8"
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -350,7 +349,7 @@ export function ProfileFormClient({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
                   Passing Year
@@ -515,18 +514,18 @@ export function ProfileFormClient({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+          <div className="flex flex-col items-stretch justify-between gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:flex-wrap sm:items-center">
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#0b192c] px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0b192c] px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60 sm:w-auto"
             >
               <Save className="h-4 w-4" />
               {saving ? "Saving & Finding..." : "Save & Find Matching Opportunities"}
             </button>
             <Link
               href="/discover"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline"
+              className="inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline sm:justify-start"
             >
               <Compass className="h-4 w-4" /> Discover Matching Opportunities
             </Link>

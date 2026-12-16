@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
@@ -83,8 +83,21 @@ const REGION_TABS: { id: RegionFilter; label: string }[] = [
   { id: "ut", label: "Union Territories (8)" },
 ];
 
+function subscribeNoop() {
+  return () => {};
+}
+
+function getIntroSeen() {
+  try {
+    return window.sessionStorage.getItem("avsar_intro_seen") === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function HomeShowcase({ categories }: { categories: ExtensibleCategoryItem[] }) {
   const prefersReducedMotion = useReducedMotion();
+  const introSeen = useSyncExternalStore(subscribeNoop, getIntroSeen, () => false);
   const [regionFilter, setRegionFilter] = useState<RegionFilter>("all");
   const [regionSearch, setRegionSearch] = useState("");
 
@@ -99,7 +112,7 @@ export function HomeShowcase({ categories }: { categories: ExtensibleCategoryIte
     });
   }, [regionFilter, regionSearch]);
 
-  const entryDelay = prefersReducedMotion ? 0 : 1.45;
+  const entryDelay = prefersReducedMotion || introSeen ? 0 : 0.92;
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -171,29 +184,29 @@ export function HomeShowcase({ categories }: { categories: ExtensibleCategoryIte
       </section>
 
       {/* States & Union Territories */}
-      <section aria-labelledby="states-heading" className="mt-14">
+      <section aria-labelledby="states-heading" className="mt-10 sm:mt-14">
         <motion.div
           initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-40px" }}
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-sm sm:p-8"
+          className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-8"
         >
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 sm:h-10 sm:w-10">
                 <MapPin className="h-5 w-5" />
               </div>
               <h2
                 id="states-heading"
-                className="font-display text-xl font-bold tracking-tight text-[#0b192c] sm:text-2xl"
+                className="font-display text-lg font-bold tracking-tight text-[#0b192c] sm:text-2xl"
               >
                 States &amp; Union Territories
               </h2>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+              <div className="relative w-full sm:w-52">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                 <input
                   type="search"
@@ -201,11 +214,11 @@ export function HomeShowcase({ categories }: { categories: ExtensibleCategoryIte
                   onChange={(e) => setRegionSearch(e.target.value)}
                   placeholder="Filter state or UT..."
                   aria-label="Filter states and union territories"
-                  className="w-44 rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none sm:w-52"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-8 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none sm:py-1.5"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1">
+              <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 sm:flex-wrap sm:overflow-visible">
                 {REGION_TABS.map((tab) => {
                   const active = regionFilter === tab.id;
                   return (
@@ -213,7 +226,7 @@ export function HomeShowcase({ categories }: { categories: ExtensibleCategoryIte
                       key={tab.id}
                       type="button"
                       onClick={() => setRegionFilter(tab.id)}
-                      className={`relative rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      className={`relative shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors sm:py-1 ${
                         active ? "text-[#0b192c]" : "text-slate-600 hover:text-[#0b192c]"
                       }`}
                     >

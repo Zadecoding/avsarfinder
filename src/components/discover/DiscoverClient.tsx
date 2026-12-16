@@ -37,6 +37,7 @@ interface DiscoverClientProps {
   savedIds: string[];
   hasProfile: boolean;
   isProfileMode?: boolean;
+  needsLiveHydration?: boolean;
 }
 
 const MATCH_TABS: { key: "all" | EligibilityMatchStatus; label: string }[] = [
@@ -58,6 +59,7 @@ export function DiscoverClient({
   savedIds,
   hasProfile,
   isProfileMode = false,
+  needsLiveHydration = false,
 }: DiscoverClientProps) {
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
@@ -73,44 +75,95 @@ export function DiscoverClient({
   );
   const [activeTab, setActiveTab] = useState<"all" | EligibilityMatchStatus>("all");
   const [results, setResults] = useState<EnrichedOpportunity[]>(initialResults);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(needsLiveHydration && initialResults.length === 0);
+  const [hydratingLive, setHydratingLive] = useState(needsLiveHydration);
   const [highlights, setHighlights] = useState<string[]>(detectedHighlights);
 
-  // If guest user saved profile in localStorage and arrived without URL filters, hydrate search from guest profile
+  // Hydrate live web results asynchronously (never blocks SSR navigation) and support guest localStorage profile
   useEffect(() => {
-    if (isAuthenticated || isProfileMode || initialQuery || parsedFilters.educationLevel || parsedFilters.stateCode) {
+    let guestEdu = "";
+    let guestState = "";
+    let guestCat = "";
+    let hasGuestFallback = false;
+
+    if (!isAuthenticated && !isProfileMode && !initialQuery && !parsedFilters.educationLevel && !parsedFilters.stateCode) {
+      try {
+        const raw = localStorage.getItem("avsarfinder_guest_profile");
+        if (raw) {
+          const guest = JSON.parse(raw) as {
+            educationLevel?: string;
+            stateCode?: string;
+            category?: string;
+          };
+          if (guest.educationLevel || guest.stateCode) {
+            hasGuestFallback = true;
+            guestEdu = guest.educationLevel || "";
+            guestState = guest.stateCode || "";
+            guestCat = guest.category || "";
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+
+    if (!needsLiveHydration && !hasGuestFallback) {
       return;
     }
-    try {
-      const raw = localStorage.getItem("avsarfinder_guest_profile");
-      if (!raw) return;
-      const guest = JSON.parse(raw) as {
-        educationLevel?: string;
-        stateCode?: string;
-        category?: string;
-      };
-      if (!guest.educationLevel && !guest.stateCode) return;
-      const params = new URLSearchParams();
-      if (guest.educationLevel) params.set("edu", guest.educationLevel);
-      if (guest.stateCode) params.set("state", guest.stateCode);
-      if (guest.category) params.set("cat", guest.category);
 
-      let cancelled = false;
-      fetch(`/api/search?${params.toString()}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((json: { results?: EnrichedOpportunity[] } | null) => {
-          if (cancelled) return;
-          if (guest.educationLevel) setEduFilter(guest.educationLevel);
-          if (guest.stateCode) setStateFilter(guest.stateCode);
-          if (json?.results) setResults(json.results);
-        });
-      return () => {
-        cancelled = true;
-      };
-    } catch {
-      // ignore storage errors
-    }
-  }, [isAuthenticated, isProfileMode, initialQuery, parsedFilters.educationLevel, parsedFilters.stateCode]);
+    const params = new URLSearchParams();
+    if (initialQuery.trim()) params.set("q", initialQuery.trim());
+    const effState = hasGuestFallback ? guestState : parsedFilters.stateCode || "";
+    const effEdu = hasGuestFallback ? guestEdu : parsedFilters.educationLevel || "";
+    const effType = parsedFilters.opportunityTypes?.[0] || "";
+    const effCat = hasGuestFallback ? guestCat : parsedFilters.category || "";
+
+    if (effState) params.set("state", effState);
+    if (effType) params.set("type", effType);
+    if (effEdu) params.set("edu", effEdu);
+    if (effCat) params.set("cat", effCat);
+    if (parsedFilters.includeExpired) params.set("expired", "true");
+
+    const controller = new AbortController();
+    fetch(`/api/search?${params.toString()}`, { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: { results?: EnrichedOpportunity[]; detectedHighlights?: string[] } | null) => {
+        if (hasGuestFallback) {
+          if (guestEdu) setEduFilter(guestEdu);
+          if (guestState) setStateFilter(guestState);
+        }
+        if (json?.results) {
+          setResults((prev) => {
+            if (hasGuestFallback || prev.length === 0) return json.results!;
+            const seen = new Set(prev.map((p) => p.opportunity.canonicalUrl));
+            const extras = json.results!.filter((r) => !seen.has(r.opportunity.canonicalUrl));
+            return [...prev, ...extras];
+          });
+        }
+        if (json?.detectedHighlights?.length) {
+          setHighlights(json.detectedHighlights);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          setHydratingLive(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [
+    needsLiveHydration,
+    isAuthenticated,
+    isProfileMode,
+    initialQuery,
+    parsedFilters.educationLevel,
+    parsedFilters.stateCode,
+    parsedFilters.category,
+    parsedFilters.includeExpired,
+    parsedFilters.opportunityTypes,
+  ]);
 
   const tabCounts = useMemo(() => {
     const counts: Record<string, number> = {
@@ -273,7 +326,7 @@ export function DiscoverClient({
 
       {/* Main Content + Sidebar */}
       <div className="mt-8 grid gap-8 lg:grid-cols-12">
-        <div className="lg:col-span-8">
+        <div className="min-w-0 lg:col-span-8">
           {!hasProfile && (
             <div className="mb-5 flex flex-col items-start justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50/70 p-4 sm:flex-row sm:items-center">
               <div className="flex items-start gap-2.5">
@@ -298,7 +351,7 @@ export function DiscoverClient({
           )}
 
           {/* 4-tier Eligibility Tabs */}
-          <div className="mb-5 flex flex-wrap gap-2">
+          <div className="mb-5 flex gap-2 overflow-x-auto pb-2 sm:flex-wrap sm:overflow-visible sm:pb-0">
             {MATCH_TABS.map((tab) => {
               const active = activeTab === tab.key;
               return (
@@ -306,7 +359,7 @@ export function DiscoverClient({
                   key={tab.key}
                   type="button"
                   onClick={() => setActiveTab(tab.key)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                     active
                       ? "bg-[#0b192c] text-white"
                       : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
@@ -378,10 +431,11 @@ export function DiscoverClient({
               transition={{ duration: 0.2 }}
               className="space-y-4"
             >
-              <div className="flex items-center justify-between px-1 text-xs font-medium text-slate-500">
+              <div className="flex flex-col gap-1 px-1 text-xs font-medium text-slate-500 sm:flex-row sm:items-center sm:justify-between">
                 <span>
                   Showing <strong className="text-[#0b192c]">{filteredResults.length}</strong>{" "}
                   official opportunities
+                  {hydratingLive && " (updating live matches...)"}
                 </span>
                 <span>Click Apply to open the official portal</span>
               </div>

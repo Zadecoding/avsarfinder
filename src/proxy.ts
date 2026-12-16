@@ -1,10 +1,33 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+const AUTH_SCOPED_PREFIXES = ["/dashboard", "/profile", "/admin", "/discover", "/auth"];
+
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({
     request,
   });
+
+  // Skip middleware auth refresh on prefetches or public pages that don't require cookies
+  const isPrefetch =
+    request.headers.get("next-router-prefetch") === "1" ||
+    request.headers.get("purpose") === "prefetch";
+  if (isPrefetch) {
+    return response;
+  }
+
+  const pathname = request.nextUrl.pathname;
+  const needsSessionRefresh = AUTH_SCOPED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+  if (!needsSessionRefresh) {
+    return response;
+  }
+
+  const hasAuthCookie = request.cookies.getAll().some((c) => c.name.startsWith("sb-"));
+  if (!hasAuthCookie) {
+    return response;
+  }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

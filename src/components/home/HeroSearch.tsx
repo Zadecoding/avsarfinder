@@ -1,15 +1,28 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Search } from "lucide-react";
 
+function subscribeNoop() {
+  return () => {};
+}
+
+function getIntroSeen() {
+  try {
+    return window.sessionStorage.getItem("avsar_intro_seen") === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function HeroSearch() {
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
+  const introSeen = useSyncExternalStore(subscribeNoop, getIntroSeen, () => false);
   const [query, setQuery] = useState("");
-  const baseDelay = prefersReducedMotion ? 0 : 1.32;
+  const baseDelay = prefersReducedMotion || introSeen ? 0 : 0.82;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -20,7 +33,7 @@ export function HeroSearch() {
   }
 
   return (
-    <section className="navy-gradient relative overflow-hidden py-16 text-white sm:py-24">
+    <section className="navy-gradient relative overflow-hidden py-12 pb-16 text-white sm:py-22 sm:pb-24">
       <div className="hero-grid-pattern pointer-events-none absolute inset-0 opacity-60" />
       <div className="reap-edge-grid pointer-events-none absolute inset-0 opacity-55" />
 
@@ -66,8 +79,8 @@ export function HeroSearch() {
           <motion.h1
             initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: baseDelay + 0.08, ease: [0.22, 1, 0.36, 1] }}
-            className="font-display mt-5 text-3xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl"
+            transition={{ duration: 0.45, delay: baseDelay + 0.06, ease: [0.22, 1, 0.36, 1] }}
+            className="font-display mt-4 text-2xl font-extrabold tracking-tight text-white sm:mt-5 sm:text-5xl lg:text-6xl"
           >
             Discover Verified{" "}
             <span className="bg-gradient-to-r from-sky-300 via-blue-200 to-indigo-200 bg-clip-text text-transparent">

@@ -7,9 +7,9 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-      <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm space-y-4 text-sm leading-relaxed text-slate-700">
-        <h1 className="text-3xl font-extrabold text-[#0b192c]">Privacy Policy</h1>
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+      <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-4 text-sm leading-relaxed text-slate-700 sm:p-8">
+        <h1 className="text-2xl font-extrabold text-[#0b192c] sm:text-3xl">Privacy Policy</h1>
         <p>
           AvsarFinder collects only the educational and basic eligibility criteria you
           choose to provide (such as qualification level, date of birth, state, and

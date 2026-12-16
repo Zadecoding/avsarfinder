@@ -5,6 +5,7 @@ import { DashboardClient } from "@/components/dashboard/DashboardClient";
 import { getCurrentUserContext, queryOpportunities } from "@/lib/data/opportunities";
 import { calculateProfileCompletion } from "@/lib/eligibility/engine";
 import { calculateSystemBEligibility } from "@/lib/matching/eligibility-calculator";
+import { buildPersonalizedDashboardSections } from "@/lib/matching/sections-builder";
 import { searchLiveOpportunitiesOnDemand } from "@/lib/search/live-search";
 import type { PersonalizedDashboardSections } from "@/lib/matching/profile-filter";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -29,7 +30,7 @@ async function DashboardLoader() {
           Save your qualification profile and discover matching government jobs,
           schemes, and scholarships on demand with direct official apply links.
         </p>
-        <div className="mt-6 flex justify-center gap-3">
+        <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
           <Link
             href="/auth/login?next=/dashboard"
             className="rounded-xl bg-[#0b192c] px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
@@ -52,6 +53,7 @@ async function DashboardLoader() {
     searchLiveOpportunitiesOnDemand({
       profile: qualifications,
       maxResults: 24,
+      cacheOnly: true,
     }),
     queryOpportunities(
       {
@@ -91,34 +93,7 @@ async function DashboardLoader() {
     seenUrls.add(item.opportunity.canonicalUrl);
     return true;
   });
-  const sections: PersonalizedDashboardSections = {
-    bestMatching: [...allMatched]
-      .filter((m) => m.eligibility.systemBOutcome !== "NOT_ELIGIBLE")
-      .sort((a, b) => b.eligibility.matchScore - a.eligibility.matchScore)
-      .slice(0, 12),
-    eligible: allMatched.filter((m) => m.eligibility.systemBOutcome === "ELIGIBLE"),
-    potentialMatches: allMatched.filter(
-      (m) => m.eligibility.systemBOutcome === "POTENTIALLY_ELIGIBLE"
-    ),
-    needsMoreInfo: allMatched.filter(
-      (m) => m.eligibility.systemBOutcome === "NEEDS_MORE_INFORMATION"
-    ),
-    recentlyDiscovered: allMatched.slice(0, 12),
-    closingSoon: allMatched.filter((m) => Boolean(m.opportunity.applicationDeadline)),
-    newlyPublished: allMatched.slice(0, 12),
-    scholarships: allMatched.filter(
-      (m) => m.opportunity.opportunityType === "scholarship"
-    ),
-    governmentJobs: allMatched.filter(
-      (m) => m.opportunity.opportunityType === "job"
-    ),
-    schemes: allMatched.filter((m) => m.opportunity.opportunityType === "scheme"),
-    apprenticeshipsAndFellowships: allMatched.filter(
-      (m) =>
-        m.opportunity.opportunityType === "apprenticeship" ||
-        m.opportunity.opportunityType === "fellowship"
-    ),
-  };
+  const sections: PersonalizedDashboardSections = buildPersonalizedDashboardSections(allMatched);
 
   const savedOpportunities = (savedRows.data ?? [])
     .map((r) => {
@@ -166,6 +141,8 @@ async function DashboardLoader() {
       fullName={(profile?.full_name as string) || ""}
       profileCompletion={calculateProfileCompletion(qualifications)}
       sections={sections}
+      initialAllMatched={allMatched}
+      needsLiveHydration={!liveOut.cacheHit}
       savedOpportunities={savedOpportunities}
       notifications={notifRows.data ?? []}
       searchHistory={searchRows.data ?? []}

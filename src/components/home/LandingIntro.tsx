@@ -1,88 +1,120 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+
+const INTRO_STORAGE_KEY = "avsar_intro_seen";
+
+function subscribeNoop() {
+  return () => {};
+}
+
+function getIntroSeenSnapshot() {
+  try {
+    return window.sessionStorage.getItem(INTRO_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function getIntroSeenServerSnapshot() {
+  return false;
+}
 
 /**
  * Reap-inspired landing intro sequence:
- * 1. Full-bleed deep navy backdrop with subtle edge grid squares.
- * 2. Signature 4-point blue star pops in dead center, then shifts left.
- * 3. Crisp transparent Avsarfinder wordmark reveals in front of the user.
- * 4. Entire lockup scales down and glides upward toward the navbar while
- *    the backdrop fades away to unveil the animated homepage hero.
+ * Plays a snappy 1.25s reveal on first landing in a session,
+ * and skips immediately on subsequent visits within the session.
  */
 export function LandingIntro() {
   const prefersReducedMotion = useReducedMotion();
+  const alreadySeen = useSyncExternalStore(
+    subscribeNoop,
+    getIntroSeenSnapshot,
+    getIntroSeenServerSnapshot
+  );
   const [phase, setPhase] = useState<"star" | "logo" | "glide" | "done">("star");
 
   useEffect(() => {
-    if (prefersReducedMotion) return;
+    if (prefersReducedMotion || alreadySeen) return;
 
-    const t1 = window.setTimeout(() => setPhase("logo"), 520);
-    const t2 = window.setTimeout(() => setPhase("glide"), 1350);
-    const t3 = window.setTimeout(() => setPhase("done"), 1950);
+    const t1 = window.setTimeout(() => setPhase("logo"), 340);
+    const t2 = window.setTimeout(() => setPhase("glide"), 880);
+    const t3 = window.setTimeout(() => {
+      try {
+        window.sessionStorage.setItem(INTRO_STORAGE_KEY, "1");
+      } catch {
+        // ignore
+      }
+      setPhase("done");
+    }, 1260);
 
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
       window.clearTimeout(t3);
     };
-  }, [prefersReducedMotion]);
+  }, [prefersReducedMotion, alreadySeen]);
 
-  const showIntro = !prefersReducedMotion && phase !== "done";
+  const showIntro = !prefersReducedMotion && !alreadySeen && phase !== "done";
+
+  function handleSkip() {
+    try {
+      window.sessionStorage.setItem(INTRO_STORAGE_KEY, "1");
+    } catch {
+      // ignore
+    }
+    setPhase("done");
+  }
 
   return (
     <AnimatePresence>
       {showIntro && (
         <motion.div
           aria-hidden="true"
-          onClick={() => setPhase("done")}
+          onClick={handleSkip}
           initial={{ opacity: 1 }}
           animate={
             phase === "glide"
-              ? { opacity: 0, transition: { duration: 0.55, delay: 0.15, ease: [0.22, 1, 0.36, 1] } }
+              ? { opacity: 0, transition: { duration: 0.38, delay: 0.08, ease: [0.22, 1, 0.36, 1] } }
               : { opacity: 1 }
           }
-          exit={{ opacity: 0, transition: { duration: 0.25 } }}
+          exit={{ opacity: 0, transition: { duration: 0.2 } }}
           className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center overflow-hidden bg-[#08172e]"
         >
-          {/* Reap-inspired subtle checkerboard squares along the edges */}
           <div className="reap-edge-grid pointer-events-none absolute inset-0 opacity-45" />
 
-          {/* Soft ambient radial glow */}
           <motion.div
             animate={{ scale: [0.95, 1.08, 1], opacity: [0.28, 0.45, 0.32] }}
-            transition={{ duration: 1.8, ease: "easeInOut" }}
-            className="pointer-events-none absolute h-80 w-80 rounded-full bg-blue-500/20 blur-3xl"
+            transition={{ duration: 1.2, ease: "easeInOut" }}
+            className="pointer-events-none absolute h-72 w-72 rounded-full bg-blue-500/20 blur-3xl sm:h-80 sm:w-80"
           />
 
-          {/* Centered lockup -> glides upward & scales down on exit */}
           <motion.div
-            initial={{ scale: 0.88, y: 0, opacity: 0 }}
+            initial={{ scale: 0.9, y: 0, opacity: 0 }}
             animate={
               phase === "star"
                 ? { scale: 1, y: 0, opacity: 1 }
                 : phase === "logo"
-                  ? { scale: 1.04, y: 0, opacity: 1 }
-                  : { scale: 0.48, y: "-42vh", opacity: 0 }
+                  ? { scale: 1.03, y: 0, opacity: 1 }
+                  : { scale: 0.5, y: "-42vh", opacity: 0 }
             }
-            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
             className="relative flex flex-col items-center justify-center px-6"
           >
-            {/* Phase 1: Sparkling 4-point star focal entrance */}
             <motion.div
               initial={{ scale: 0, rotate: -35, opacity: 1 }}
               animate={
                 phase === "star"
-                  ? { scale: [0, 1.3, 1], rotate: 0, opacity: 1 }
-                  : { scale: 0.65, y: -34, opacity: 0 }
+                  ? { scale: [0, 1.25, 1], rotate: 0, opacity: 1 }
+                  : { scale: 0.65, y: -32, opacity: 0 }
               }
-              transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
               className="absolute flex items-center justify-center"
             >
               <svg
-                width="58"
-                height="58"
+                width="54"
+                height="54"
                 viewBox="0 0 64 64"
                 fill="none"
                 xmlns="http://www.w3.org/2000/svg"
@@ -95,28 +127,27 @@ export function LandingIntro() {
               </svg>
             </motion.div>
 
-            {/* Phase 2: Actual transparent Avsarfinder logo reveal */}
             <motion.div
-              initial={{ opacity: 0, x: 18, scale: 0.94 }}
+              initial={{ opacity: 0, x: 14, scale: 0.94 }}
               animate={
                 phase === "star"
-                  ? { opacity: 0, x: 18, scale: 0.94 }
+                  ? { opacity: 0, x: 14, scale: 0.94 }
                   : { opacity: 1, x: 0, scale: 1 }
               }
-              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
               className="flex flex-col items-center"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/logo-white.png"
                 alt=""
-                className="h-12 w-auto select-none object-contain drop-shadow-[0_8px_28px_rgba(37,99,235,0.35)] sm:h-16"
+                className="h-10 w-auto select-none object-contain drop-shadow-[0_8px_28px_rgba(37,99,235,0.35)] sm:h-16"
               />
               <motion.span
                 initial={{ opacity: 0, y: 6 }}
                 animate={phase === "logo" ? { opacity: 0.85, y: 0 } : { opacity: 0, y: 6 }}
-                transition={{ duration: 0.35, delay: 0.12 }}
-                className="mt-3 text-xs font-medium tracking-[0.18em] text-sky-200/90 uppercase"
+                transition={{ duration: 0.25, delay: 0.08 }}
+                className="mt-2.5 text-center text-[11px] font-medium tracking-[0.16em] text-sky-200/90 uppercase sm:text-xs"
               >
                 Find the best avsar for you
               </motion.span>

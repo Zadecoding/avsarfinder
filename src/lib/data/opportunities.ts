@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createServerSupabaseClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { evaluateEligibility } from "@/lib/eligibility/engine";
 import type {
@@ -360,7 +361,7 @@ export async function getOpportunityBySlug(slug: string): Promise<{
   };
 }
 
-export async function getCurrentUserContext() {
+export const getCurrentUserContext = cache(async function getCurrentUserContext() {
   if (!isSupabaseConfigured()) {
     return { user: null, profile: null, qualifications: null, isAdmin: false, adminRole: null };
   }
@@ -419,4 +420,4 @@ export async function getCurrentUserContext() {
     isAdmin: Boolean(adminRes.data),
     adminRole: (adminRes.data?.role as string | undefined) ?? null,
   };
-}
+});

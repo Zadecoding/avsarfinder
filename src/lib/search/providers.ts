@@ -108,7 +108,7 @@ class GoogleCseAdapter implements SearchProviderAdapter {
     url.searchParams.set("num", String(Math.min(maxResults, 10)));
     url.searchParams.set("gl", "in");
 
-    const res = await fetch(url.toString(), { signal: AbortSignal.timeout(12000) });
+    const res = await fetch(url.toString(), { signal: AbortSignal.timeout(5000) });
     if (!res.ok) throw new Error(`Google CSE HTTP ${res.status}`);
     const data = (await res.json()) as {
       items?: { title?: string; link?: string; snippet?: string }[];
@@ -273,7 +273,7 @@ class BraveSearchAdapter implements SearchProviderAdapter {
         Accept: "application/json",
         "X-Subscription-Token": key,
       },
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) throw new Error(`Brave Search HTTP ${res.status}`);
     const data = (await res.json()) as {
@@ -324,7 +324,7 @@ class CustomWebhookSearchAdapter implements SearchProviderAdapter {
 
     const res = await fetch(url.toString(), {
       headers,
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) throw new Error(`Custom Search HTTP ${res.status}`);
     const data = (await res.json()) as {

@@ -63,6 +63,7 @@ async function DiscoverLoader({
       filters: effectiveFilters,
       profile: effectiveProfile,
       maxResults: 24,
+      cacheOnly: true,
     }),
     queryOpportunities(effectiveFilters, effectiveProfile, 15),
     (async () => {
@@ -95,6 +96,7 @@ async function DiscoverLoader({
       savedIds={savedIds}
       hasProfile={Boolean(qualifications || eduParam || stateParam || isProfileMode)}
       isProfileMode={isProfileMode}
+      needsLiveHydration={!liveOut.cacheHit}
     />
   );
 }

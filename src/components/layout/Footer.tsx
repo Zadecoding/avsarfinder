@@ -92,9 +92,9 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-slate-800 pt-6 text-xs text-slate-400 sm:flex-row">
-          <p>© 2026 AvsarFinder. Built for transparent public opportunity discovery.</p>
-          <p>Respects robots.txt, rate limits, and official source attribution.</p>
+        <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-slate-800 pt-6 text-center text-xs text-slate-400 sm:flex-row sm:text-left">
+          <p>© 2026 AvsarFinder. Owned by YourSaathi AI</p>
+          <p>Built for transparent public opportunity discovery.</p>
         </div>
       </div>
     </footer>

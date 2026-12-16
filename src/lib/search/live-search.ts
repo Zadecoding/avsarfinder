@@ -44,6 +44,7 @@ export interface LiveSearchOutput {
   queriesUsed: string[];
   providersUsed: string[];
   errors: { provider: string; error: string }[];
+  cacheHit?: boolean;
 }
 
 interface GeminiFilteredItem {
@@ -386,7 +387,7 @@ async function filterAndEnrichWithGemini(
   const aiResult = await geminiStructuredJson<GeminiFilterPayload>({
     providerKey: "gemini_extract",
     operation: "filter_and_polish_live_search",
-    timeoutMs: 4000,
+    timeoutMs: 2800,
     systemInstruction:
       "You are AvsarFinder's fast Indian Government Opportunity Filter & Formatter. " +
       "Given search snippets from official portals and a user's qualification/query context: " +
@@ -427,6 +428,7 @@ export async function searchLiveOpportunitiesOnDemand(params: {
   filters?: SearchFilterState;
   profile?: UserQualificationProfile | null;
   maxResults?: number;
+  cacheOnly?: boolean;
 }): Promise<LiveSearchOutput> {
   const responseCacheKey = JSON.stringify({
     q: params.rawQuery?.trim().toLowerCase() || "",
@@ -439,7 +441,17 @@ export async function searchLiveOpportunitiesOnDemand(params: {
 
   const cachedResp = liveResponseCache.get(responseCacheKey);
   if (cachedResp && cachedResp.expiresAt > Date.now()) {
-    return cachedResp.output;
+    return { ...cachedResp.output, cacheHit: true };
+  }
+
+  if (params.cacheOnly) {
+    return {
+      results: [],
+      queriesUsed: [],
+      providersUsed: [],
+      errors: [],
+      cacheHit: false,
+    };
   }
 
   const queriesUsed = buildOnDemandSearchQueries(params);
