@@ -76,17 +76,69 @@ export function HeroSearch() {
             <span>Find the best avsar for you</span>
           </motion.div>
 
-          <motion.h1
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: baseDelay + 0.06, ease: [0.22, 1, 0.36, 1] }}
-            className="font-display mt-4 text-2xl font-extrabold tracking-tight text-white sm:mt-5 sm:text-5xl lg:text-6xl"
-          >
-            Discover Verified{" "}
-            <span className="bg-gradient-to-r from-sky-300 via-blue-200 to-indigo-200 bg-clip-text text-transparent">
-              Government Avsars
+          <h1 className="font-display mt-4 text-2xl font-extrabold tracking-tight text-white sm:mt-5 sm:text-5xl lg:text-6xl">
+            <span className="inline-flex flex-wrap items-baseline justify-center gap-x-[0.28em] gap-y-1">
+              {["Discover", "Verified"].map((word, idx) => (
+                <span key={word} className="inline-block overflow-hidden py-0.5">
+                  <motion.span
+                    className="inline-block"
+                    initial={
+                      prefersReducedMotion
+                        ? false
+                        : { opacity: 0, y: "100%", filter: "blur(8px)" }
+                    }
+                    animate={{ opacity: 1, y: "0%", filter: "blur(0px)" }}
+                    transition={{
+                      duration: 0.52,
+                      delay: baseDelay + 0.06 + idx * 0.08,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                  >
+                    {word}
+                  </motion.span>
+                </span>
+              ))}
+
+              <span className="relative inline-flex flex-wrap justify-center gap-x-[0.28em]">
+                {["Government", "Avsars"].map((word, idx) => (
+                  <span key={word} className="inline-block overflow-hidden py-0.5">
+                    <motion.span
+                      className={`inline-block bg-clip-text text-transparent ${
+                        prefersReducedMotion
+                          ? "bg-gradient-to-r from-sky-300 via-blue-200 to-indigo-200"
+                          : "hero-gradient-animate"
+                      }`}
+                      initial={
+                        prefersReducedMotion
+                          ? false
+                          : { opacity: 0, y: "100%", filter: "blur(8px)" }
+                      }
+                      animate={{ opacity: 1, y: "0%", filter: "blur(0px)" }}
+                      transition={{
+                        duration: 0.55,
+                        delay: baseDelay + 0.22 + idx * 0.09,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                    >
+                      {word}
+                    </motion.span>
+                  </span>
+                ))}
+                <motion.span
+                  aria-hidden="true"
+                  initial={prefersReducedMotion ? false : { scaleX: 0, opacity: 0 }}
+                  animate={{ scaleX: 1, opacity: 0.9 }}
+                  transition={{
+                    duration: 0.6,
+                    delay: baseDelay + 0.42,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  style={{ originX: 0 }}
+                  className="pointer-events-none absolute -bottom-1 left-0 right-0 h-[3px] rounded-full bg-gradient-to-r from-sky-400/0 via-sky-300 to-blue-400/0"
+                />
+              </span>
             </span>
-          </motion.h1>
+          </h1>
 
           <motion.form
             onSubmit={handleSubmit}
