@@ -6,7 +6,10 @@ import { GraduationCap, ArrowRight } from "lucide-react";
 import { OpportunityCard } from "@/components/opportunities/OpportunityCard";
 import { EDUCATION_LEVELS } from "@/lib/constants/india";
 import { getCurrentUserContext, queryOpportunities } from "@/lib/data/opportunities";
+import { safeJsonLd } from "@/lib/security/safe-links";
 import type { EducationLevel } from "@/types/domain";
+
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 export async function generateMetadata(props: {
   params: Promise<{ level: string }>;
@@ -14,10 +17,23 @@ export async function generateMetadata(props: {
   const { level } = await props.params;
   const meta = EDUCATION_LEVELS.find((l) => l.value === level);
   if (!meta) return { title: "Qualification Not Found" };
+  const title = `${meta.label} Government Opportunities in India`;
+  const description = `Government jobs, scholarships, apprenticeships, schemes, and fellowships suitable for ${meta.label} candidates across India.`;
   return {
-    title: `${meta.label} Government Opportunities in India`,
-    description: `Government jobs, scholarships, apprenticeships, schemes, and fellowships suitable for ${meta.label} candidates across India.`,
+    title,
+    description,
     alternates: { canonical: `/qualifications/${meta.value}` },
+    openGraph: {
+      type: "website",
+      url: `${siteUrl}/qualifications/${meta.value}`,
+      title,
+      description,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+    },
   };
 }
 
@@ -37,8 +53,26 @@ async function QualificationLoader({
     30
   );
 
+  const breadcrumbLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: meta.label,
+        item: `${siteUrl}/qualifications/${meta.value}`,
+      },
+    ],
+  };
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbLd) }}
+      />
       <div className="rounded-3xl bg-[#0b192c] p-5 text-white sm:p-8">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/20 px-3 py-1 text-xs font-semibold text-blue-300">
           <GraduationCap className="h-3.5 w-3.5" /> Qualification Landing Page

@@ -15,6 +15,7 @@ export const metadata: Metadata = {
   title: "User Dashboard",
   description:
     "Personalized AvsarFinder dashboard with on-demand matched opportunities, saved bookmarks, and direct official apply links.",
+  robots: { index: false, follow: false },
 };
 
 async function DashboardLoader() {

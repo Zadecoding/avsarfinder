@@ -33,7 +33,12 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "Super admin required" }, { status: 403 });
   }
 
-  const body = await request.json();
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+  }
   const parsed = adsenseSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(

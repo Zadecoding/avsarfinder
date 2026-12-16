@@ -271,7 +271,10 @@ export async function queryOpportunities(
   }
 
   if (filters.stateCode && filters.stateCode !== "IN") {
-    query = query.or(`is_national.eq.true,state_code.eq.${filters.stateCode}`);
+    const cleanState = filters.stateCode.trim().toUpperCase();
+    if (/^[A-Z]{2}(-[A-Z]{2})?$/.test(cleanState)) {
+      query = query.or(`is_national.eq.true,state_code.eq.${cleanState}`);
+    }
   }
 
   if (filters.opportunityTypes && filters.opportunityTypes.length > 0) {
@@ -279,10 +282,17 @@ export async function queryOpportunities(
   }
 
   if (filters.query && filters.query.trim().length > 0) {
-    const q = filters.query.trim().replace(/[%_]/g, "");
-    query = query.or(
-      `title.ilike.%${q}%,summary.ilike.%${q}%,authority_name.ilike.%${q}%,sub_category.ilike.%${q}%`
-    );
+    const q = filters.query
+      .trim()
+      .replace(/[%_,()*\\'"`]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 120);
+    if (q.length > 0) {
+      query = query.or(
+        `title.ilike.%${q}%,summary.ilike.%${q}%,authority_name.ilike.%${q}%,sub_category.ilike.%${q}%`
+      );
+    }
   }
 
   const { data, error } = await query;

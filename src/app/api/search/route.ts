@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { checkRateLimit } from "@/lib/security/rate-limit";
+import { z } from "zod";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 import { parseNaturalLanguageSearch } from "@/lib/search/nl-parser";
 import { generateProfileSearchQueries } from "@/lib/search/query-generator";
 import { getSearchProvidersStatus } from "@/lib/search/providers";
@@ -8,26 +9,77 @@ import { getCurrentUserContext, queryOpportunities } from "@/lib/data/opportunit
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { EducationLevel, OpportunityType, SocialCategory } from "@/types/domain";
 
+const searchParamsSchema = z.object({
+  q: z.string().max(200).optional().default(""),
+  state: z
+    .string()
+    .regex(/^[A-Za-z]{2}(-[A-Za-z]{2})?$/)
+    .optional(),
+  type: z
+    .enum([
+      "job",
+      "scheme",
+      "scholarship",
+      "fellowship",
+      "apprenticeship",
+      "admission",
+      "grant",
+      "training",
+      "other",
+    ])
+    .optional(),
+  edu: z
+    .enum([
+      "below_10th",
+      "10th",
+      "12th",
+      "iti",
+      "diploma",
+      "graduate",
+      "postgraduate",
+      "doctorate",
+      "postdoctoral",
+    ])
+    .optional(),
+  cat: z
+    .enum(["General", "OBC", "SC", "ST", "EWS", "PwBD", "Ex-Serviceman"])
+    .optional(),
+  expired: z.enum(["true", "false"]).optional(),
+});
+
 export async function GET(request: NextRequest) {
-  const ip = request.headers.get("x-forwarded-for") || "local";
+  const ip = getClientIp(request.headers);
   const rl = checkRateLimit(`search:${ip}`, 60, 60_000);
   if (!rl.allowed) {
     return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
   }
 
   const sp = request.nextUrl.searchParams;
-  const rawQuery = sp.get("q") || "";
-  const stateParam = sp.get("state") || undefined;
-  const typeParam = (sp.get("type") || undefined) as OpportunityType | undefined;
-  const eduParam = (sp.get("edu") || undefined) as EducationLevel | undefined;
-  const catParam = (sp.get("cat") || undefined) as SocialCategory | undefined;
-  const includeExpired = sp.get("expired") === "true";
+  const validated = searchParamsSchema.safeParse({
+    q: sp.get("q") ?? "",
+    state: sp.get("state") || undefined,
+    type: sp.get("type") || undefined,
+    edu: sp.get("edu") || undefined,
+    cat: sp.get("cat") || undefined,
+    expired: sp.get("expired") || undefined,
+  });
+
+  if (!validated.success) {
+    return NextResponse.json({ error: "Invalid search parameters" }, { status: 400 });
+  }
+
+  const rawQuery = validated.data.q;
+  const stateParam = validated.data.state?.toUpperCase();
+  const typeParam = validated.data.type as OpportunityType | undefined;
+  const eduParam = validated.data.edu as EducationLevel | undefined;
+  const catParam = validated.data.cat as SocialCategory | undefined;
+  const includeExpired = validated.data.expired === "true";
 
   const parsed = rawQuery
     ? parseNaturalLanguageSearch(rawQuery)
     : { query: "", detectedHighlights: [], anyDegreeAccepted: false };
 
-  const { user, qualifications } = await getCurrentUserContext();
+  const { user, qualifications, isAdmin } = await getCurrentUserContext();
 
   const effectiveProfile = {
     ...qualifications,
@@ -56,7 +108,6 @@ export async function GET(request: NextRequest) {
     queryOpportunities(effectiveFilters, effectiveProfile, 15),
   ]);
 
-  // Combine any existing DB results with live on-demand results, deduplicated by canonicalUrl
   const seenUrls = new Set<string>();
   const combined = [...dbResults, ...liveOut.results].filter((item) => {
     if (seenUrls.has(item.opportunity.canonicalUrl)) return false;
@@ -64,9 +115,10 @@ export async function GET(request: NextRequest) {
     return true;
   });
 
-  const generatedQueries = effectiveProfile.educationLevel || effectiveProfile.stateCode
-    ? generateProfileSearchQueries(effectiveProfile)
-    : [];
+  const generatedQueries =
+    effectiveProfile.educationLevel || effectiveProfile.stateCode
+      ? generateProfileSearchQueries(effectiveProfile)
+      : [];
 
   if (user && rawQuery.trim().length > 0) {
     try {
@@ -90,6 +142,6 @@ export async function GET(request: NextRequest) {
     generatedQueries,
     queriesUsed: liveOut.queriesUsed,
     providersUsed: liveOut.providersUsed,
-    searchProviders: getSearchProvidersStatus(),
+    ...(isAdmin ? { searchProviders: getSearchProvidersStatus() } : {}),
   });
 }

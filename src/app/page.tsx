@@ -5,6 +5,7 @@ import { HeroSearch } from "@/components/home/HeroSearch";
 import { HomeShowcase } from "@/components/home/HomeShowcase";
 import { AdSlot } from "@/components/ads/AdSlot";
 import { getAdSenseConfig, getExtensibleCategories } from "@/lib/data/opportunities";
+import { safeJsonLd } from "@/lib/security/safe-links";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
@@ -14,6 +15,19 @@ export const metadata: Metadata = {
     "Find the best avsar for you. Explore verified Central, State & UT government jobs, welfare schemes, scholarships, fellowships, and apprenticeships across India.",
   alternates: {
     canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    url: siteUrl,
+    title: "AvsarFinder — Find the best avsar for you",
+    description:
+      "Explore verified Central, State & UT government jobs, welfare schemes, scholarships, fellowships, and apprenticeships across India.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "AvsarFinder — Find the best avsar for you",
+    description:
+      "Explore verified Central, State & UT government jobs, welfare schemes, scholarships, fellowships, and apprenticeships across India.",
   },
 };
 
@@ -66,7 +80,7 @@ export default function HomePage() {
     <div className="pb-16">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
 
       <LandingIntro />

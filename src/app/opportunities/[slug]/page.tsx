@@ -23,6 +23,9 @@ import {
 } from "@/lib/data/opportunities";
 import { evaluateEligibility } from "@/lib/eligibility/engine";
 import { findRegionByCodeOrSlug, OPPORTUNITY_TYPE_LABELS } from "@/lib/constants/india";
+import { getSafeHttpUrl, safeJsonLd } from "@/lib/security/safe-links";
+
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 export async function generateMetadata(props: {
   params: Promise<{ slug: string }>;
@@ -32,13 +35,25 @@ export async function generateMetadata(props: {
   if (!opportunity) {
     return { title: "Opportunity Not Found" };
   }
+  const description =
+    opportunity.summary ||
+    `${opportunity.title} by ${opportunity.authorityName}. Official notification details, deadline, and deterministic eligibility evaluation.`;
   return {
     title: opportunity.title,
-    description:
-      opportunity.summary ||
-      `${opportunity.title} by ${opportunity.authorityName}. Official notification details, deadline, and deterministic eligibility evaluation.`,
+    description,
     alternates: {
       canonical: `/opportunities/${opportunity.slug}`,
+    },
+    openGraph: {
+      type: "article",
+      url: `${siteUrl}/opportunities/${opportunity.slug}`,
+      title: opportunity.title,
+      description,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: opportunity.title,
+      description,
     },
   };
 }
@@ -80,35 +95,59 @@ async function OpportunityDetailContent({
       opportunity.stateCode ??
       "State Level";
 
+  const safePrimaryUrl =
+    getSafeHttpUrl(opportunity.officialApplicationUrl) ||
+    getSafeHttpUrl(opportunity.officialNotificationUrl) ||
+    getSafeHttpUrl(opportunity.sourceUrl);
+  const safeNotificationUrl = getSafeHttpUrl(opportunity.officialNotificationUrl);
+  const safePdfUrl = getSafeHttpUrl(opportunity.pdfUrl);
+
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": opportunity.opportunityType === "job" ? "JobPosting" : "GovernmentService",
-    name: opportunity.title,
-    title: opportunity.title,
-    description: opportunity.summary || opportunity.title,
-    datePosted: opportunity.publishedAt || opportunity.lastUpdatedAt,
-    validThrough: opportunity.applicationDeadline || undefined,
-    hiringOrganization: {
-      "@type": "GovernmentOrganization",
-      name: opportunity.authorityName,
-      sameAs: opportunity.officialNotificationUrl || opportunity.sourceUrl,
-    },
-    serviceOperator: {
-      "@type": "GovernmentOrganization",
-      name: opportunity.authorityName,
-    },
-    areaServed: {
-      "@type": "AdministrativeArea",
-      name: regionName,
-    },
-    url: opportunity.officialNotificationUrl || opportunity.sourceUrl,
+    "@graph": [
+      {
+        "@type": opportunity.opportunityType === "job" ? "JobPosting" : "GovernmentService",
+        name: opportunity.title,
+        title: opportunity.title,
+        description: opportunity.summary || opportunity.title,
+        datePosted: opportunity.publishedAt || opportunity.lastUpdatedAt,
+        validThrough: opportunity.applicationDeadline || undefined,
+        hiringOrganization: {
+          "@type": "GovernmentOrganization",
+          name: opportunity.authorityName,
+          sameAs: safePrimaryUrl || undefined,
+        },
+        serviceOperator: {
+          "@type": "GovernmentOrganization",
+          name: opportunity.authorityName,
+        },
+        areaServed: {
+          "@type": "AdministrativeArea",
+          name: regionName,
+        },
+        url: safePrimaryUrl || `${siteUrl}/opportunities/${opportunity.slug}`,
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+          { "@type": "ListItem", position: 2, name: "Discover", item: `${siteUrl}/discover` },
+          {
+            "@type": "ListItem",
+            position: 3,
+            name: opportunity.title,
+            item: `${siteUrl}/opportunities/${opportunity.slug}`,
+          },
+        ],
+      },
+    ],
   };
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
 
       <Link
@@ -252,23 +291,21 @@ async function OpportunityDetailContent({
 
         {/* Official External Links */}
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-          <a
-            href={
-              opportunity.officialApplicationUrl ||
-              opportunity.officialNotificationUrl ||
-              opportunity.sourceUrl
-            }
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0b192c] px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 sm:w-auto"
-          >
-            Apply on Official Site <ExternalLink className="h-4 w-4" />
-          </a>
-          {opportunity.officialNotificationUrl &&
-            opportunity.officialApplicationUrl &&
-            opportunity.officialNotificationUrl !== opportunity.officialApplicationUrl && (
+          {safePrimaryUrl && (
+            <a
+              href={safePrimaryUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0b192c] px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 sm:w-auto"
+            >
+              Apply on Official Site <ExternalLink className="h-4 w-4" />
+            </a>
+          )}
+          {safeNotificationUrl &&
+            safePrimaryUrl &&
+            safeNotificationUrl !== safePrimaryUrl && (
               <a
-                href={opportunity.officialNotificationUrl}
+                href={safeNotificationUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 sm:w-auto"
@@ -276,9 +313,9 @@ async function OpportunityDetailContent({
                 Official Notification <ExternalLink className="h-4 w-4 text-blue-600" />
               </a>
             )}
-          {opportunity.pdfUrl && (
+          {safePdfUrl && (
             <a
-              href={opportunity.pdfUrl}
+              href={safePdfUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 sm:w-auto"

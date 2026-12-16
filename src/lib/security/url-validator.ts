@@ -353,3 +353,52 @@ export async function safeFetch(
     error: `Exceeded maximum ${maxRedirects} redirects`,
   };
 }
+
+/**
+ * Validates that a post-auth or internal redirect target is a strictly relative
+ * same-origin path (blocks open redirects like "//evil.com", "https://...", "/\\").
+ */
+export function sanitizeRedirectPath(
+  raw: string | null | undefined,
+  fallback = "/dashboard"
+): string {
+  if (!raw || typeof raw !== "string") return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
+    return fallback;
+  }
+  if (/[\u0000-\u001F\u007F]/.test(trimmed)) {
+    return fallback;
+  }
+  try {
+    const test = new URL(trimmed, "https://avsarfinder.local");
+    if (test.origin !== "https://avsarfinder.local") {
+      return fallback;
+    }
+    return `${test.pathname}${test.search}${test.hash}`;
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * Returns a safe http/https URL for external <a> links, or null for unsafe schemes.
+ */
+export function getSafeHttpUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" || parsed.protocol === "http:"
+      ? parsed.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Escapes "<" inside JSON-LD so untrusted strings cannot break out of <script>.
+ */
+export function safeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}

@@ -9,6 +9,9 @@ import {
   INDIAN_STATES_AND_UTS,
 } from "@/lib/constants/india";
 import { getCurrentUserContext, queryOpportunities } from "@/lib/data/opportunities";
+import { safeJsonLd } from "@/lib/security/safe-links";
+
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 export async function generateMetadata(props: {
   params: Promise<{ state: string }>;
@@ -16,10 +19,23 @@ export async function generateMetadata(props: {
   const { state } = await props.params;
   const region = findRegionByCodeOrSlug(state);
   if (!region) return { title: "Region Not Found" };
+  const title = `${region.name} Government Jobs, Schemes & Scholarships`;
+  const description = `Discover Central and ${region.name} government recruitment notifications, welfare schemes, scholarships, and apprenticeships on AvsarFinder.`;
   return {
-    title: `${region.name} Government Jobs, Schemes & Scholarships`,
-    description: `Discover Central and ${region.name} government recruitment notifications, welfare schemes, scholarships, and apprenticeships on AvsarFinder.`,
+    title,
+    description,
     alternates: { canonical: `/states/${region.slug}` },
+    openGraph: {
+      type: "website",
+      url: `${siteUrl}/states/${region.slug}`,
+      title,
+      description,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+    },
   };
 }
 
@@ -39,8 +55,26 @@ async function StateOpportunitiesLoader({
     30
   );
 
+  const breadcrumbLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: region.name,
+        item: `${siteUrl}/states/${region.slug}`,
+      },
+    ],
+  };
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbLd) }}
+      />
       <div className="rounded-3xl bg-[#0b192c] p-5 text-white sm:p-8">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/20 px-3 py-1 text-xs font-semibold text-blue-300">
           <MapPin className="h-3.5 w-3.5" /> {region.type.toUpperCase()} Coverage

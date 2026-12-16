@@ -5,6 +5,12 @@ import {
   validateOutboundUrl,
 } from "@/lib/security/url-validator";
 import { sanitizeUntrustedText } from "@/lib/security/sanitizer";
+import {
+  getSafeHttpUrl,
+  safeJsonLd,
+  sanitizeRedirectPath,
+} from "@/lib/security/safe-links";
+import { getClientIp } from "@/lib/security/rate-limit";
 import { parseRobotsTxt } from "@/lib/security/robots";
 import {
   parseHtmlSourcePage,
@@ -132,5 +138,23 @@ describe("Security, Parsers, and Discovery Pipeline Helpers", () => {
         hasImminentDeadline: false,
       })
     ).toBe(1440);
+  });
+
+  it("blocks open redirects, unsafe URL schemes, and JSON-LD script injection", () => {
+    expect(sanitizeRedirectPath("/discover?q=jobs")).toBe("/discover?q=jobs");
+    expect(sanitizeRedirectPath("https://evil.com")).toBe("/dashboard");
+    expect(sanitizeRedirectPath("//evil.com/login")).toBe("/dashboard");
+    expect(sanitizeRedirectPath("/\\evil.com")).toBe("/dashboard");
+
+    expect(getSafeHttpUrl("https://upsc.gov.in")).toBe("https://upsc.gov.in/");
+    expect(getSafeHttpUrl("javascript:alert(1)")).toBeNull();
+    expect(getSafeHttpUrl("data:text/html,<script>")).toBeNull();
+
+    const ld = safeJsonLd({ name: "</script><script>alert(1)</script>" });
+    expect(ld).not.toContain("</script>");
+    expect(ld).toContain("\\u003c/script>");
+
+    const headers = new Headers({ "x-forwarded-for": "203.0.113.5, 10.0.0.1" });
+    expect(getClientIp(headers)).toBe("203.0.113.5");
   });
 });

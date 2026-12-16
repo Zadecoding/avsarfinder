@@ -19,6 +19,7 @@ import type {
   PersonalizedDashboardSections,
 } from "@/lib/matching/profile-filter";
 import { buildPersonalizedDashboardSections } from "@/lib/matching/sections-builder";
+import { getSafeHttpUrl } from "@/lib/security/safe-links";
 
 interface NotificationRow {
   id: string;
@@ -304,27 +305,30 @@ export function DashboardClient({
               {sections.closingSoon.length === 0 ? (
                 <p className="text-xs text-slate-500">No deadlines within the next 7 days.</p>
               ) : (
-                sections.closingSoon.slice(0, 6).map((u) => (
-                  <a
-                    key={u.opportunity.id}
-                    href={
-                      u.opportunity.officialApplicationUrl ||
-                      u.opportunity.officialNotificationUrl ||
-                      u.opportunity.sourceUrl
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-xs hover:border-blue-200"
-                  >
-                    <p className="font-semibold text-[#0b192c] line-clamp-1">
-                      {u.opportunity.title}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-rose-700 font-medium">
-                      Due:{" "}
-                      {new Date(u.opportunity.applicationDeadline!).toLocaleDateString("en-IN")}
-                    </p>
-                  </a>
-                ))
+                sections.closingSoon.slice(0, 6).map((u) => {
+                  const safeUrl =
+                    getSafeHttpUrl(u.opportunity.officialApplicationUrl) ||
+                    getSafeHttpUrl(u.opportunity.officialNotificationUrl) ||
+                    getSafeHttpUrl(u.opportunity.sourceUrl);
+                  if (!safeUrl) return null;
+                  return (
+                    <a
+                      key={u.opportunity.id}
+                      href={safeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-xs hover:border-blue-200"
+                    >
+                      <p className="font-semibold text-[#0b192c] line-clamp-1">
+                        {u.opportunity.title}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-rose-700 font-medium">
+                        Due:{" "}
+                        {new Date(u.opportunity.applicationDeadline!).toLocaleDateString("en-IN")}
+                      </p>
+                    </a>
+                  );
+                })
               )}
             </div>
           </section>

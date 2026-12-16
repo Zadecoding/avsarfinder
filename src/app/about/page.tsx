@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { AdSlot } from "@/components/ads/AdSlot";
 import { getAdSenseConfig } from "@/lib/data/opportunities";
+import { safeJsonLd } from "@/lib/security/safe-links";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
@@ -141,7 +142,7 @@ export default function AboutPage() {
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
 
       <article className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-10">

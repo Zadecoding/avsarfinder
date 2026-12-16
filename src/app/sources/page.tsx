@@ -6,11 +6,21 @@ import { createServerSupabaseClient, isSupabaseConfigured } from "@/lib/supabase
 import { getCurrentUserContext } from "@/lib/data/opportunities";
 import { getSearchProvidersStatus } from "@/lib/search/providers";
 import { getGovApiAdaptersStatus } from "@/lib/discovery/gov-apis";
+import { getSafeHttpUrl } from "@/lib/security/safe-links";
 
 export const metadata: Metadata = {
   title: "Dynamic Official Source Registry",
   description:
     "Explore AvsarFinder's unlimited dynamic registry of official Indian government portals, RSS feeds, sitemaps, and public APIs.",
+  alternates: {
+    canonical: "/sources",
+  },
+  openGraph: {
+    type: "website",
+    title: "Dynamic Official Source Registry | AvsarFinder",
+    description:
+      "Explore AvsarFinder's registry of official .gov.in, .nic.in, and .ac.in portals, RSS feeds, and public APIs.",
+  },
 };
 
 async function SourcesList() {
@@ -145,36 +155,41 @@ async function SourcesList() {
           </div>
         ) : (
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {sources.map((src) => (
-              <div
-                key={src.id}
-                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                    <ShieldCheck className="h-3 w-3" /> Verified
-                  </span>
-                  <span className="font-mono text-[11px] uppercase text-slate-500">
-                    {src.adapter_type}
-                  </span>
+            {sources.map((src) => {
+              const safeBaseUrl = getSafeHttpUrl(src.base_url);
+              return (
+                <div
+                  key={src.id}
+                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                      <ShieldCheck className="h-3 w-3" /> Verified
+                    </span>
+                    <span className="font-mono text-[11px] uppercase text-slate-500">
+                      {src.adapter_type}
+                    </span>
+                  </div>
+                  <h3 className="mt-2 font-bold text-[#0b192c]">{src.name}</h3>
+                  <p className="mt-0.5 truncate font-mono text-xs text-slate-500">
+                    {src.normalized_domain}
+                  </p>
+                  <div className="mt-3 flex items-center justify-between text-[11px] text-slate-500">
+                    <span>Reliability: {src.reliability_score}%</span>
+                    {safeBaseUrl && (
+                      <a
+                        href={safeBaseUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline"
+                      >
+                        Visit <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
                 </div>
-                <h3 className="mt-2 font-bold text-[#0b192c]">{src.name}</h3>
-                <p className="mt-0.5 truncate font-mono text-xs text-slate-500">
-                  {src.normalized_domain}
-                </p>
-                <div className="mt-3 flex items-center justify-between text-[11px] text-slate-500">
-                  <span>Reliability: {src.reliability_score}%</span>
-                  <a
-                    href={src.base_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline"
-                  >
-                    Visit <ExternalLink className="h-3 w-3" />
-                  </a>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

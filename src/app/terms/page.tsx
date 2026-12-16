@@ -3,6 +3,9 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Terms & Official Disclaimer",
   description: "Terms of service and official notification disclaimer for AvsarFinder.",
+  alternates: {
+    canonical: "/terms",
+  },
 };
 
 export default function TermsPage() {

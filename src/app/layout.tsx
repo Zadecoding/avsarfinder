@@ -51,19 +51,12 @@ export const metadata: Metadata = {
     title: "AvsarFinder — Find the best avsar for you",
     description:
       "Find the best avsar for you. Discover verified Central, State, and UT government jobs, scholarships, welfare schemes, and apprenticeships across India.",
-    images: [
-      {
-        url: "/logo.png",
-        alt: "AvsarFinder — Find the best avsar for you",
-      },
-    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "AvsarFinder — Find the best avsar for you",
     description:
       "Find the best avsar for you. Verified Central, State & UT government jobs, schemes, scholarships, and apprenticeships.",
-    images: ["/logo.png"],
   },
   robots: {
     index: true,

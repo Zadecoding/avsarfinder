@@ -1,6 +1,7 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { checkRateLimit } from "@/lib/security/rate-limit";
 import { calculateProfileCompletion } from "@/lib/eligibility/engine";
 import { generateProfileSearchQueries } from "@/lib/search/query-generator";
 import { runProfileScopedBackgroundSync } from "@/lib/discovery/profile-sync";
@@ -82,7 +83,17 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await request.json();
+  const rl = checkRateLimit(`profile:${user.id}`, 20, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+  }
   const parsed = qualificationSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
@@ -94,13 +105,16 @@ export async function PUT(request: NextRequest) {
   const v = parsed.data;
   const cleanDob = v.dateOfBirth ? v.dateOfBirth : null;
 
-  await supabase
+  const { error: profileErr } = await supabase
     .from("profiles")
     .upsert({
       id: user.id,
       email: user.email,
       full_name: v.fullName ?? null,
     });
+  if (profileErr) {
+    return NextResponse.json({ error: profileErr.message }, { status: 500 });
+  }
 
   const completion = calculateProfileCompletion({
     dateOfBirth: cleanDob,

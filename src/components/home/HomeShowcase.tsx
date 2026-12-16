@@ -7,14 +7,23 @@ import {
   ArrowRight,
   ArrowUpRight,
   Award,
+  BadgeCheck,
+  BookOpen,
   Briefcase,
+  Building2,
   Compass,
+  Factory,
+  FlaskConical,
   GraduationCap,
   Landmark,
   MapPin,
   Microscope,
   Search,
+  ShieldCheck,
   Sparkles,
+  Stethoscope,
+  Train,
+  Users,
   Wrench,
 } from "lucide-react";
 import { INDIAN_STATES_AND_UTS } from "@/lib/constants/india";
@@ -24,11 +33,22 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   briefcase: Briefcase,
   landmark: Landmark,
   graduation: GraduationCap,
+  graduationcap: GraduationCap,
   wrench: Wrench,
   microscope: Microscope,
   award: Award,
   sparkles: Sparkles,
   compass: Compass,
+  building2: Building2,
+  factory: Factory,
+  train: Train,
+  stethoscope: Stethoscope,
+  bookopen: BookOpen,
+  badgecheck: BadgeCheck,
+  shieldcheck: ShieldCheck,
+  mappin: MapPin,
+  users: Users,
+  flaskconical: FlaskConical,
 };
 
 const ACCENT_MAP: Record<string, { bg: string; text: string; glow: string }> = {
@@ -140,7 +160,7 @@ export function HomeShowcase({ categories }: { categories: ExtensibleCategoryIte
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {categories.map((cat, idx) => {
-            const Icon = ICON_MAP[cat.iconKey] ?? Sparkles;
+            const Icon = ICON_MAP[cat.iconKey.toLowerCase()] ?? Sparkles;
             const accent = ACCENT_MAP[cat.slug] ?? ACCENT_MAP.job;
 
             return (

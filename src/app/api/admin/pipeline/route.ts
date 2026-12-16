@@ -1,9 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { retryFailedJobs } from "@/lib/discovery/job-queue";
 import { verifyOpportunityRecord } from "@/lib/discovery/verification-engine";
 import { runIncrementalMatching } from "@/lib/matching/matching-orchestrator";
+
+const pipelineBodySchema = z.object({
+  action: z.enum([
+    "run_discovery",
+    "run_ai_discovery",
+    "run_ingestion",
+    "run_monitor_cycle",
+    "retry_failed_jobs",
+    "recheck_opportunity",
+    "run_system_b_matching",
+    "verify_opportunity",
+  ]),
+  sourceId: z.string().uuid().optional(),
+  opportunityId: z.string().uuid().optional(),
+  verificationStatus: z.enum(["verified", "rejected"]).optional(),
+});
 
 async function requireAdmin() {
   const supabase = await createServerSupabaseClient();
@@ -27,20 +44,17 @@ export async function POST(request: NextRequest) {
   const auth = await requireAdmin();
   if (auth.error) return auth.error;
 
-  const body = (await request.json()) as {
-    action:
-      | "run_discovery"
-      | "run_ai_discovery"
-      | "run_ingestion"
-      | "run_monitor_cycle"
-      | "retry_failed_jobs"
-      | "recheck_opportunity"
-      | "run_system_b_matching"
-      | "verify_opportunity";
-    sourceId?: string;
-    opportunityId?: string;
-    verificationStatus?: "verified" | "rejected";
-  };
+  let rawBody: unknown;
+  try {
+    rawBody = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+  }
+  const parsed = pipelineBodySchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid pipeline request" }, { status: 400 });
+  }
+  const body = parsed.data;
 
   if (
     body.action === "run_ai_discovery" ||

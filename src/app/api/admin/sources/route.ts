@@ -32,6 +32,13 @@ const createSourceSchema = z.object({
   priorityScore: z.coerce.number().int().min(1).max(100).default(70),
 });
 
+const patchSourceSchema = z.object({
+  action: z.enum(["toggle_source", "promote_discovered", "reject_discovered", "update_priority"]),
+  id: z.string().uuid(),
+  isActive: z.boolean().optional(),
+  priorityScore: z.coerce.number().int().min(1).max(100).optional(),
+});
+
 async function requireAdmin() {
   const supabase = await createServerSupabaseClient();
   if (!supabase) return { error: NextResponse.json({ error: "Supabase not configured" }, { status: 503 }) };
@@ -75,7 +82,12 @@ export async function POST(request: NextRequest) {
   const admin = createAdminSupabaseClient();
   if (!admin) return NextResponse.json({ error: "Service role missing" }, { status: 503 });
 
-  const body = await request.json();
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+  }
   const parsed = createSourceSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
@@ -88,6 +100,18 @@ export async function POST(request: NextRequest) {
   const ssrfCheck = await validateOutboundUrl(v.baseUrl);
   if (!ssrfCheck.ok) {
     return NextResponse.json({ error: `Unsafe URL rejected: ${ssrfCheck.reason}` }, { status: 400 });
+  }
+  if (v.feedUrl) {
+    const feedCheck = await validateOutboundUrl(v.feedUrl);
+    if (!feedCheck.ok) {
+      return NextResponse.json({ error: `Unsafe feedUrl rejected: ${feedCheck.reason}` }, { status: 400 });
+    }
+  }
+  if (v.sitemapUrl) {
+    const sitemapCheck = await validateOutboundUrl(v.sitemapUrl);
+    if (!sitemapCheck.ok) {
+      return NextResponse.json({ error: `Unsafe sitemapUrl rejected: ${sitemapCheck.reason}` }, { status: 400 });
+    }
   }
 
   const canonical = canonicalizeUrl(v.baseUrl);
@@ -128,12 +152,17 @@ export async function PATCH(request: NextRequest) {
   const admin = createAdminSupabaseClient();
   if (!admin) return NextResponse.json({ error: "Service role missing" }, { status: 503 });
 
-  const body = (await request.json()) as {
-    action: "toggle_source" | "promote_discovered" | "reject_discovered" | "update_priority";
-    id: string;
-    isActive?: boolean;
-    priorityScore?: number;
-  };
+  let rawBody: unknown;
+  try {
+    rawBody = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+  }
+  const parsedPatch = patchSourceSchema.safeParse(rawBody);
+  if (!parsedPatch.success) {
+    return NextResponse.json({ error: "Invalid source action payload" }, { status: 400 });
+  }
+  const body = parsedPatch.data;
 
   if (body.action === "toggle_source") {
     const { error } = await admin
@@ -172,6 +201,14 @@ export async function PATCH(request: NextRequest) {
       .eq("id", body.id)
       .single();
     if (!disc) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+    const candidateCheck = await validateOutboundUrl(disc.candidate_url);
+    if (!candidateCheck.ok) {
+      return NextResponse.json(
+        { error: `Unsafe candidate URL rejected: ${candidateCheck.reason}` },
+        { status: 400 }
+      );
+    }
 
     const { data: promoted, error } = await admin
       .from("opportunity_sources")

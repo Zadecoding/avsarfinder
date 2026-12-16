@@ -7,6 +7,15 @@ export const metadata: Metadata = {
   title: "Qualification Profile",
   description:
     "Enter your educational qualifications, state, age, and optional eligibility criteria to match government opportunities across India.",
+  alternates: {
+    canonical: "/profile",
+  },
+  openGraph: {
+    type: "website",
+    title: "Qualification Profile | AvsarFinder",
+    description:
+      "Enter your educational qualifications once to discover matching government jobs, schemes, and scholarships across India.",
+  },
 };
 
 async function ProfileLoader() {

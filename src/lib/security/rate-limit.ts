@@ -5,12 +5,28 @@ interface Bucket {
 
 const buckets = new Map<string, Bucket>();
 
+export function getClientIp(headers: Headers): string {
+  const forwarded = headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first.slice(0, 64);
+  }
+  const realIp = headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp.slice(0, 64);
+  return "local";
+}
+
 export function checkRateLimit(
   key: string,
   limit = 60,
   windowMs = 60_000
 ): { allowed: boolean; remaining: number; resetAt: number } {
   const now = Date.now();
+  if (buckets.size > 1000) {
+    for (const [k, v] of buckets.entries()) {
+      if (now > v.resetAt) buckets.delete(k);
+    }
+  }
   const existing = buckets.get(key);
 
   if (!existing || now > existing.resetAt) {

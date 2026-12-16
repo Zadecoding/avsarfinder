@@ -15,6 +15,21 @@ export const metadata: Metadata = {
   title: "Discover Government Opportunities",
   description:
     "Search Central, State & UT government jobs, welfare schemes, scholarships, apprenticeships, and fellowships and redirect directly to official application portals.",
+  alternates: {
+    canonical: "/discover",
+  },
+  openGraph: {
+    type: "website",
+    title: "Discover Government Opportunities | AvsarFinder",
+    description:
+      "Search Central, State & UT government jobs, welfare schemes, scholarships, apprenticeships, and fellowships.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Discover Government Opportunities | AvsarFinder",
+    description:
+      "Search Central, State & UT government jobs, welfare schemes, scholarships, and apprenticeships.",
+  },
 };
 
 async function DiscoverLoader({
