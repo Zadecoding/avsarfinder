@@ -1,8 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as providers from "@/lib/search/providers";
 import { searchLiveOpportunitiesOnDemand } from "@/lib/search/live-search";
 import { runProfileScopedBackgroundSync } from "@/lib/discovery/profile-sync";
 import * as geminiClient from "@/lib/ai/gemini-client";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
 describe("Zero-Crawling On-Demand Live Search", () => {
   it("fetches opportunities on demand for user query and returns direct apply URLs", async () => {
@@ -78,16 +83,17 @@ describe("Zero-Crawling On-Demand Live Search", () => {
     geminiCfgSpy.mockRestore();
   });
 
-  it("uses Gemini structured filtering to exclude generic pages and polish titles & summaries", async () => {
+  it("uses optional Gemini structured filtering when opted in, and strips junk deterministically with 0 Gemini tokens by default", async () => {
+    vi.stubEnv("ENABLE_LIVE_GEMINI_FILTER", "true");
     const geminiCfgSpy = vi.spyOn(geminiClient, "isGeminiConfigured").mockReturnValue(true);
     const cacheSpy = vi.spyOn(geminiClient, "getCachedSearch").mockResolvedValue(null);
     const searchSpy = vi.spyOn(providers, "runConfiguredWebSearch").mockResolvedValue({
       results: [
         {
-          title: "National Portal Home Page",
-          url: "https://scholarships.gov.in/home",
-          canonicalUrl: "https://scholarships.gov.in/home",
-          snippet: "Skip to main content Home Contact Us",
+          title: "NSP Merit Scholarship Notice 2025",
+          url: "https://scholarships.gov.in/merit-2025",
+          canonicalUrl: "https://scholarships.gov.in/merit-2025",
+          snippet: "Previous cycle merit scholarship notice for students.",
           provider: "tavily",
           isOfficialGovDomain: true,
           domain: "scholarships.gov.in",
@@ -114,9 +120,9 @@ describe("Zero-Crawling On-Demand Live Search", () => {
             {
               idx: 0,
               keep: false,
-              cleanTitle: "National Portal Home Page",
-              cleanSummary: "Generic homepage.",
-              opportunityType: "other",
+              cleanTitle: "NSP Merit Scholarship Notice 2025",
+              cleanSummary: "Previous expired cycle.",
+              opportunityType: "scholarship",
               relevanceScore: 5,
             },
             {
@@ -153,6 +159,70 @@ describe("Zero-Crawling On-Demand Live Search", () => {
 
     geminiCfgSpy.mockRestore();
     cacheSpy.mockRestore();
+    searchSpy.mockRestore();
+    geminiStructSpy.mockRestore();
+    vi.unstubAllEnvs();
+  });
+
+  it("filters out court docs, acts/rules, generic Notifications/Home pages, and cleans markdown # ## |---| with 0 Gemini tokens", async () => {
+    const geminiStructSpy = vi.spyOn(geminiClient, "geminiStructuredJson");
+    const searchSpy = vi.spyOn(providers, "runConfiguredWebSearch").mockResolvedValue({
+      results: [
+        {
+          title: "SUBMISSIONS FOR THE STATE OF UTTAR PRADESH",
+          url: "https://api.sci.gov.in/supremecourt/2025/order.pdf",
+          canonicalUrl: "https://api.sci.gov.in/supremecourt/2025/order.pdf",
+          snippet: "# SUBMISSIONS FOR THE STATE OF UTTAR PRADESH 122 posts",
+          provider: "tavily",
+          isOfficialGovDomain: true,
+          domain: "api.sci.gov.in",
+        },
+        {
+          title: "Notifications",
+          url: "https://invest.up.gov.in/en/notifications",
+          canonicalUrl: "https://invest.up.gov.in/en/notifications",
+          snippet: "Notifications",
+          provider: "tavily",
+          isOfficialGovDomain: true,
+          domain: "invest.up.gov.in",
+        },
+        {
+          title: "PCS | Acts & Rules | E-Citizen | Department of Appointment",
+          url: "https://niyuktionline.upsdc.gov.in/acts-rules",
+          canonicalUrl: "https://niyuktionline.upsdc.gov.in/acts-rules",
+          snippet: "# Department ## PCS ### Rules Applicable to the Provincial Civil services",
+          provider: "tavily",
+          isOfficialGovDomain: true,
+          domain: "niyuktionline.upsdc.gov.in",
+        },
+        {
+          title: "UPPSC Combined State Engineering Services Recruitment 2026 | Official Portal",
+          url: "https://uppsc.up.nic.in/advt/ces-2026",
+          canonicalUrl: "https://uppsc.up.nic.in/advt/ces-2026",
+          snippet: "# UPPSC Recruitment 2026 ## Eligibility |---|---| Graduate Engineer aged 21 to 40 years. Apply online before 25/01/2027.",
+          provider: "tavily",
+          isOfficialGovDomain: true,
+          domain: "uppsc.up.nic.in",
+        },
+      ],
+      providersUsed: ["tavily"],
+      errors: [],
+    });
+
+    const out = await searchLiveOpportunitiesOnDemand({
+      rawQuery: "up engineering vacancy 2026",
+      profile: { educationLevel: "graduate", stateCode: "IN-UP" },
+    });
+
+    expect(geminiStructSpy).not.toHaveBeenCalled();
+    expect(out.results).toHaveLength(1);
+    expect(out.results[0].opportunity.title).toBe(
+      "UPPSC Combined State Engineering Services Recruitment 2026"
+    );
+    expect(out.results[0].opportunity.authorityName).toBe("Uttar Pradesh PSC (UPPSC)");
+    expect(out.results[0].opportunity.summary).not.toContain("#");
+    expect(out.results[0].opportunity.summary).not.toContain("|---|");
+
     searchSpy.mockRestore();
     geminiStructSpy.mockRestore();
   });

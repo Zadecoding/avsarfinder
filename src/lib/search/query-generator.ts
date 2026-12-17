@@ -18,9 +18,42 @@ export interface GeneratedSearchQuery {
   stateCode?: string;
 }
 
+const STATE_RECRUITMENT_DOMAINS: Record<string, string[]> = {
+  "IN-UP": ["uppsc.up.nic.in", "upsssc.gov.in", "uppbpb.gov.in", "scholarship.up.gov.in"],
+  "IN-BR": ["bpsc.bih.nic.in", "bssc.bihar.gov.in", "csbc.bih.nic.in", "pmsonline.bih.nic.in"],
+  "IN-RJ": ["rpsc.rajasthan.gov.in", "rsmssb.rajasthan.gov.in", "sje.rajasthan.gov.in"],
+  "IN-MP": ["mppsc.mp.gov.in", "esb.mp.gov.in", "scholarshipportal.mp.nic.in"],
+  "IN-MH": ["mpsc.gov.in", "mahadbt.maharashtra.gov.in"],
+  "IN-GJ": ["gpsc.gujarat.gov.in", "ojas.gujarat.gov.in", "digitalgujarat.gov.in"],
+  "IN-HR": ["hssc.gov.in", "hpsc.gov.in", "haryanascbc.gov.in"],
+  "IN-PB": ["ppsc.gov.in", "sssb.punjab.gov.in"],
+  "IN-UK": ["ukpsc.gov.in", "sssc.uk.gov.in"],
+  "IN-JH": ["jssc.nic.in", "jpsc.gov.in", "ekalyan.cgg.gov.in"],
+  "IN-WB": ["wbpsc.gov.in", "wbprb.gov.in", "svmcm.wbhed.gov.in"],
+  "IN-TN": ["tnpsc.gov.in", "tnusrb.tn.gov.in"],
+  "IN-KL": ["keralapsc.gov.in", "dcescholarship.kerala.gov.in"],
+  "IN-KA": ["kpsc.kar.nic.in", "kea.kar.nic.in", "ssp.postmatric.karnataka.gov.in"],
+  "IN-TG": ["tspsc.gov.in", "telanganaepass.cgg.gov.in"],
+  "IN-AP": ["psc.ap.gov.in", "jnanabhumi.ap.gov.in"],
+  "IN-OD": ["opsc.gov.in", "ossc.gov.in", "scholarship.odisha.gov.in"],
+  "IN-AS": ["apsc.nic.in", "slprbassam.in"],
+  "IN-DL": ["dsssb.delhi.gov.in", "edudel.nic.in"],
+};
+
+const NOISE_EXCLUSIONS = '-tender -"acts and rules" -judgment -"supreme court" -gazette -login';
+
+export function getStateSiteClause(stateCode?: string | null): string {
+  if (!stateCode || stateCode === "IN") return "";
+  const domains = STATE_RECRUITMENT_DOMAINS[stateCode.toUpperCase()];
+  if (!domains || domains.length === 0) {
+    return "site:gov.in OR site:nic.in";
+  }
+  return domains.map((d) => `site:${d}`).join(" OR ") + " OR site:gov.in";
+}
+
 /**
- * Generates multi-category search queries dynamically from a user qualification profile.
- * Never restricts queries to a fixed list of portals or states.
+ * Generates multi-category, high-signal search queries dynamically from a user
+ * qualification profile, targeting real recruitment, scholarship, and scheme portals.
  */
 export function generateProfileSearchQueries(
   profile: UserQualificationProfile
@@ -46,40 +79,41 @@ export function generateProfileSearchQueries(
 
   const queries: GeneratedSearchQuery[] = [
     {
-      query: `${eduLabel} government jobs recruitment India official notification site:gov.in OR site:nic.in`,
+      query: `${eduLabel} recruitment vacancy apply online advertisement ${NOISE_EXCLUSIONS} (site:ssc.gov.in OR site:upsc.gov.in OR site:ibps.in OR site:rrbcdg.gov.in OR site:ncs.gov.in OR site:employmentnews.gov.in)`,
       intent: "central_jobs",
     },
     {
-      query: `central government ${eduLabel} ${degreeOrStream} vacancies notification site:gov.in`,
+      query: `central government ${eduLabel} ${degreeOrStream} recruitment notification apply online ${NOISE_EXCLUSIONS} (site:drdo.gov.in OR site:isro.gov.in OR site:nta.ac.in OR site:gov.in)`,
       intent: "central_jobs",
     },
     {
-      query: `${eduLabel} public sector undertaking PSU university recruitment India site:ac.in OR site:gov.in`,
+      query: `${eduLabel} PSU university recruitment vacancy notification apply ${NOISE_EXCLUSIONS} (site:ac.in OR site:gov.in)`,
       intent: "psu_institutional",
     },
     {
-      query: `government apprenticeship NATS NAPS ${eduLabel} India site:gov.in`,
+      query: `apprenticeship NATS NAPS ${eduLabel} apply online notification ${NOISE_EXCLUSIONS} (site:apprenticeshipindia.gov.in OR site:nats.education.gov.in OR site:gov.in)`,
       intent: "apprenticeships",
     },
     {
-      query: `${eduLabel} government scholarships fellowships India NSP site:gov.in`,
+      query: `${eduLabel} scholarship fellowship apply online eligibility last date ${NOISE_EXCLUSIONS} (site:scholarships.gov.in OR site:ugc.ac.in OR site:aicte-india.org OR site:csirhrdg.res.in OR site:gov.in)`,
       intent: "scholarships_fellowships",
     },
     {
-      query: `government welfare schemes ${profile.category ?? ""} ${profile.gender ?? ""} India site:gov.in`,
+      query: `government welfare scheme yojana ${profile.category ?? ""} ${profile.gender ?? ""} eligibility benefits apply ${NOISE_EXCLUSIONS} (site:myscheme.gov.in OR site:gov.in)`,
       intent: "schemes",
     },
   ];
 
   if (stateName && region) {
+    const stateSites = getStateSiteClause(region.code);
     queries.push(
       {
-        query: `${stateName} state government ${eduLabel} recruitment vacancy site:gov.in OR site:nic.in`,
+        query: `${stateName} PSC recruitment vacancy ${eduLabel} apply online advertisement ${NOISE_EXCLUSIONS} (${stateSites})`,
         intent: "state_jobs",
         stateCode: region.code,
       },
       {
-        query: `${stateName} government schemes scholarships ${eduLabel} site:gov.in OR site:nic.in`,
+        query: `${stateName} scholarship yojana scheme ${eduLabel} eligibility apply online ${NOISE_EXCLUSIONS} (${stateSites} OR site:myscheme.gov.in OR site:scholarships.gov.in)`,
         intent: "schemes",
         stateCode: region.code,
       }
@@ -101,26 +135,26 @@ export function generateNationwideDiscoverySweep(
   batchSize = 12
 ): { query: string; stateCode?: string; categoryHint: string }[] {
   const pool: { query: string; stateCode?: string; categoryHint: string }[] = [
-    { query: "UPSC SSC RRB IBPS recruitment notification site:gov.in", stateCode: "IN", categoryHint: "job" },
-    { query: "central government ministry vacancies recruitment 2026 site:gov.in", stateCode: "IN", categoryHint: "job" },
-    { query: "national scholarship portal NSP government scholarship site:gov.in", stateCode: "IN", categoryHint: "scholarship" },
-    { query: "myscheme central government welfare scheme notification site:gov.in", stateCode: "IN", categoryHint: "scheme" },
-    { query: "NATS NAPS government apprenticeship portal recruitment site:gov.in", stateCode: "IN", categoryHint: "apprenticeship" },
-    { query: "CSIR DST ICMR DBT JRF SRF fellowship notification site:gov.in OR site:ac.in", stateCode: "IN", categoryHint: "fellowship" },
-    { query: "central university IIT NIT recruitment project associate JRF site:ac.in", stateCode: "IN", categoryHint: "fellowship" },
-    { query: "public sector undertaking PSU recruitment notification India site:gov.in OR site:co.in", stateCode: "IN", categoryHint: "job" },
+    { query: `UPSC SSC RRB IBPS recruitment notification apply online ${NOISE_EXCLUSIONS} site:gov.in`, stateCode: "IN", categoryHint: "job" },
+    { query: `central government ministry vacancies recruitment 2026 apply ${NOISE_EXCLUSIONS} site:gov.in`, stateCode: "IN", categoryHint: "job" },
+    { query: `national scholarship portal NSP scholarship apply online ${NOISE_EXCLUSIONS} site:scholarships.gov.in OR site:gov.in`, stateCode: "IN", categoryHint: "scholarship" },
+    { query: `myscheme central government welfare scheme eligibility apply ${NOISE_EXCLUSIONS} site:myscheme.gov.in OR site:gov.in`, stateCode: "IN", categoryHint: "scheme" },
+    { query: `NATS NAPS government apprenticeship notification apply ${NOISE_EXCLUSIONS} site:apprenticeshipindia.gov.in OR site:gov.in`, stateCode: "IN", categoryHint: "apprenticeship" },
+    { query: `CSIR DST ICMR DBT JRF SRF fellowship notification ${NOISE_EXCLUSIONS} site:gov.in OR site:ac.in`, stateCode: "IN", categoryHint: "fellowship" },
+    { query: `central university IIT NIT recruitment project associate JRF ${NOISE_EXCLUSIONS} site:ac.in`, stateCode: "IN", categoryHint: "fellowship" },
+    { query: `public sector undertaking PSU recruitment notification India ${NOISE_EXCLUSIONS} site:gov.in OR site:co.in`, stateCode: "IN", categoryHint: "job" },
   ];
 
   for (const region of INDIAN_STATES_AND_UTS) {
     if (region.code === "IN") continue;
     pool.push(
       {
-        query: `${region.name} PSC government recruitment vacancy notification site:gov.in OR site:nic.in`,
+        query: `${region.name} PSC government recruitment vacancy notification apply ${NOISE_EXCLUSIONS} site:gov.in OR site:nic.in`,
         stateCode: region.code,
         categoryHint: "job",
       },
       {
-        query: `${region.name} government scholarship scheme portal notification site:gov.in OR site:nic.in`,
+        query: `${region.name} government scholarship scheme portal eligibility ${NOISE_EXCLUSIONS} site:gov.in OR site:nic.in`,
         stateCode: region.code,
         categoryHint: "scheme",
       }

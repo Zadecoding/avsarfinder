@@ -5,6 +5,11 @@ import {
   extractEligibilityHintsFromText,
   inferOpportunityType,
 } from "./pdf-extractor";
+import {
+  assessOpportunityQuality,
+  cleanReadableSummary,
+  cleanReadableTitle,
+} from "@/lib/search/quality-filter";
 import type { EligibilityRules, OpportunityType } from "@/types/domain";
 
 export interface ExtractedOpportunityCandidate {
@@ -270,14 +275,28 @@ export function parseHtmlSourcePage(
       // Opportunity extraction (links to PDFs or relevant announcement pages)
       const isPdf = parsed.pathname.toLowerCase().endsWith(".pdf");
       const textSignal = `${anchorText} ${parsed.pathname}`;
-      if ((isPdf || OPPORTUNITY_LINK_KEYWORDS.test(textSignal)) && anchorText.length >= 8) {
+      if ((isPdf || OPPORTUNITY_LINK_KEYWORDS.test(textSignal)) && anchorText.length >= 10) {
         if (seenOpp.has(canonical)) return;
-        seenOpp.add(canonical);
-
-        const signals = extractEligibilityHintsFromText(`${anchorText} ${parentText}`);
-        opportunities.push({
+        const quality = assessOpportunityQuality({
+          url: canonical,
           title: anchorText,
-          summary: parentText && parentText !== anchorText ? parentText : anchorText,
+          snippet: parentText,
+        });
+        if (!quality.keep) return;
+
+        seenOpp.add(canonical);
+        const cleanTitle = cleanReadableTitle(anchorText, parsed.hostname);
+        const signals = extractEligibilityHintsFromText(`${cleanTitle} ${parentText}`);
+        const cleanSummary = cleanReadableSummary(
+          parentText && parentText !== anchorText ? parentText : anchorText,
+          cleanTitle,
+          parsed.hostname,
+          signals.hints
+        );
+
+        opportunities.push({
+          title: cleanTitle,
+          summary: cleanSummary,
           sourceUrl: resolved,
           canonicalUrl: canonical,
           officialNotificationUrl: resolved,
@@ -285,7 +304,7 @@ export function parseHtmlSourcePage(
           authorityName,
           stateCode: stateCode ?? undefined,
           isNational: !stateCode || stateCode === "IN",
-          opportunityType: inferOpportunityType(anchorText, parentText),
+          opportunityType: inferOpportunityType(cleanTitle, cleanSummary),
           applicationDeadline: signals.detectedDeadline
             ? new Date(signals.detectedDeadline).toISOString()
             : undefined,

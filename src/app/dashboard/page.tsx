@@ -7,6 +7,11 @@ import { calculateProfileCompletion } from "@/lib/eligibility/engine";
 import { calculateSystemBEligibility } from "@/lib/matching/eligibility-calculator";
 import { buildPersonalizedDashboardSections } from "@/lib/matching/sections-builder";
 import { searchLiveOpportunitiesOnDemand } from "@/lib/search/live-search";
+import {
+  cleanReadableSummary,
+  cleanReadableTitle,
+  getReadableAuthorityName,
+} from "@/lib/search/quality-filter";
 import type { PersonalizedDashboardSections } from "@/lib/matching/profile-filter";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { OpportunityRecord } from "@/types/domain";
@@ -100,19 +105,37 @@ async function DashboardLoader() {
     .map((r) => {
       const oppRaw = r.opportunities as unknown as Record<string, unknown> | null;
       if (!oppRaw) return null;
+      const sourceUrl = String(oppRaw.source_url);
+      let domain = "";
+      try {
+        domain = new URL(sourceUrl).hostname.replace(/^www\./, "");
+      } catch {
+        domain = String(oppRaw.authority_name || "");
+      }
+      const cleanTitle = cleanReadableTitle(String(oppRaw.title), domain);
+      const rawSummary =
+        (oppRaw.summary as string | null) ?? (oppRaw.description as string | null) ?? null;
+      const cleanSummary = rawSummary
+        ? cleanReadableSummary(rawSummary, cleanTitle, domain)
+        : null;
+      const rawAuthority = String(oppRaw.authority_name || domain);
+      const cleanAuthority = rawAuthority.includes(".")
+        ? getReadableAuthorityName(rawAuthority, (oppRaw.state_code as string | null) ?? null)
+        : rawAuthority;
+
       const opp: OpportunityRecord = {
         id: String(oppRaw.id),
         slug: String(oppRaw.slug),
-        title: String(oppRaw.title),
-        summary: (oppRaw.summary as string | null) ?? null,
-        description: (oppRaw.description as string | null) ?? null,
+        title: cleanTitle,
+        summary: cleanSummary,
+        description: (oppRaw.description as string | null) ? cleanSummary : null,
         opportunityType: (oppRaw.opportunity_type as OpportunityRecord["opportunityType"]) ?? "other",
-        sourceUrl: String(oppRaw.source_url),
+        sourceUrl,
         canonicalUrl: String(oppRaw.canonical_url),
         officialNotificationUrl: (oppRaw.official_notification_url as string | null) ?? null,
         officialApplicationUrl: (oppRaw.official_application_url as string | null) ?? null,
         pdfUrl: (oppRaw.pdf_url as string | null) ?? null,
-        authorityName: String(oppRaw.authority_name),
+        authorityName: cleanAuthority,
         stateCode: (oppRaw.state_code as string | null) ?? null,
         isNational: Boolean(oppRaw.is_national ?? true),
         status: (oppRaw.status as OpportunityRecord["status"]) ?? "newly_discovered",

@@ -20,7 +20,13 @@ import {
 import { calculateSystemBEligibility } from "@/lib/matching/eligibility-calculator";
 import { isOfficialIndianGovDomain } from "@/lib/security/url-validator";
 import { runConfiguredWebSearch, type WebSearchResult } from "./providers";
-import { generateProfileSearchQueries } from "./query-generator";
+import { generateProfileSearchQueries, getStateSiteClause } from "./query-generator";
+import {
+  assessOpportunityQuality,
+  cleanReadableSummary,
+  cleanReadableTitle,
+  getReadableAuthorityName,
+} from "./quality-filter";
 import type {
   EducationLevel,
   EligibilityEvaluationResult,
@@ -123,38 +129,6 @@ const VALID_EDU_LEVELS = new Set<EducationLevel>([
 const liveResponseCache = new Map<string, { expiresAt: number; output: LiveSearchOutput }>();
 const LIVE_CACHE_TTL_MS = 10 * 60 * 1000;
 
-function cleanDisplayTitle(rawTitle: string, domain: string): string {
-  let t = (rawTitle || "")
-    .replace(/\s+/g, " ")
-    .replace(/\s*[|\-–—:]+\s*(National Portal of India|India\.gov\.in|Home|Official Website|Official Portal|Welcome to.*|Government of India)\s*$/i, "")
-    .replace(/\.pdf\b/gi, " Notice")
-    .trim();
-
-  if (t.length > 105) {
-    t = `${t.slice(0, 102).trim()}...`;
-  }
-  return t || `Official Notification — ${domain}`;
-}
-
-function cleanDisplaySummary(rawSnippet: string, cleanTitle: string, domain: string): string {
-  let s = (rawSnippet || "")
-    .replace(/https?:\/\/\S+/gi, "")
-    .replace(/\b(Skip to main content|Screen Reader Access|A\+ A- A|Toggle navigation|Search here)\b/gi, "")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  if (s.toLowerCase().startsWith(cleanTitle.toLowerCase())) {
-    s = s.slice(cleanTitle.length).replace(/^[\s\-:|.,]+/, "").trim();
-  }
-
-  if (s.length > 220) {
-    const cut = s.slice(0, 217);
-    const lastSpace = cut.lastIndexOf(" ");
-    s = `${(lastSpace > 140 ? cut.slice(0, lastSpace) : cut).trim()}...`;
-  }
-  return s || `Active listing on official portal ${domain}. Check official notice for complete details.`;
-}
-
 function buildOnDemandSearchQueries(params: {
   rawQuery?: string;
   filters?: SearchFilterState;
@@ -174,6 +148,7 @@ function buildOnDemandSearchQueries(params: {
   const region = findRegionByCodeOrSlug(effectiveState);
   const stateName = region && region.code !== "IN" ? region.name : undefined;
   const typeLabel = effectiveType ? OPPORTUNITY_TYPE_LABELS[effectiveType]?.plural : undefined;
+  const noiseExclusions = '-tender -"acts and rules" -judgment -"supreme court" -gazette -login';
 
   if (cleanRaw.length > 0) {
     const parts = [cleanRaw];
@@ -189,7 +164,11 @@ function buildOnDemandSearchQueries(params: {
     if (effectiveCat && !cleanRaw.toLowerCase().includes(effectiveCat.toLowerCase())) {
       parts.push(effectiveCat);
     }
-    parts.push("India official apply online 2026 site:gov.in OR site:nic.in OR site:ac.in");
+    const siteScope =
+      effectiveState && effectiveState !== "IN"
+        ? `(${getStateSiteClause(effectiveState)})`
+        : "(site:gov.in OR site:nic.in OR site:ac.in)";
+    parts.push(`official notification apply online ${noiseExclusions} ${siteScope}`);
     return [parts.join(" ").replace(/\s+/g, " ").trim()];
   }
 
@@ -219,7 +198,7 @@ function buildOnDemandSearchQueries(params: {
         return matched.slice(0, 2).map((q) => q.query);
       }
       return [
-        `${typeLabel ?? effectiveType} ${eduLabel ?? ""} ${stateName ?? ""} India official apply online 2026 site:gov.in OR site:nic.in`
+        `${typeLabel ?? effectiveType} ${eduLabel ?? ""} ${stateName ?? ""} official notification apply online ${noiseExclusions} (site:gov.in OR site:nic.in)`
           .replace(/\s+/g, " ")
           .trim(),
       ];
@@ -237,7 +216,8 @@ function buildOnDemandSearchQueries(params: {
   }
 
   return [
-    "latest government jobs scholarships welfare schemes India apply online 2026 site:gov.in OR site:nic.in",
+    `latest government jobs recruitment apply online ${noiseExclusions} (site:ssc.gov.in OR site:upsc.gov.in OR site:ibps.in OR site:rrbcdg.gov.in OR site:ncs.gov.in)`,
+    `government welfare schemes scholarships apply online ${noiseExclusions} (site:myscheme.gov.in OR site:scholarships.gov.in OR site:apprenticeshipindia.gov.in)`,
   ];
 }
 
@@ -273,11 +253,11 @@ function webResultToOpportunity(
   const nowIso = new Date().toISOString();
   const isPdf = item.canonicalUrl.toLowerCase().endsWith(".pdf");
   const title = aiItem?.cleanTitle
-    ? cleanDisplayTitle(aiItem.cleanTitle, item.domain)
-    : cleanDisplayTitle(item.title, item.domain);
+    ? cleanReadableTitle(aiItem.cleanTitle, item.domain)
+    : cleanReadableTitle(item.title, item.domain);
   const summary = aiItem?.cleanSummary
-    ? cleanDisplaySummary(aiItem.cleanSummary, title, item.domain)
-    : cleanDisplaySummary(item.snippet, title, item.domain);
+    ? cleanReadableSummary(aiItem.cleanSummary, title, item.domain, mergedHints)
+    : cleanReadableSummary(item.snippet, title, item.domain, mergedHints);
 
   let parsedDeadline: string | null = null;
   const rawDeadline = aiItem?.deadline || hints.detectedDeadline;
@@ -304,7 +284,7 @@ function webResultToOpportunity(
     officialNotificationUrl: item.url,
     officialApplicationUrl: item.url,
     pdfUrl: isPdf ? item.url : null,
-    authorityName: item.domain.replace(/^www\./i, ""),
+    authorityName: getReadableAuthorityName(item.domain, effectiveStateCode),
     stateCode: effectiveStateCode,
     isNational: !effectiveStateCode || effectiveStateCode === "IN",
     status: "newly_discovered",
@@ -343,7 +323,11 @@ async function filterAndEnrichWithGemini(
   }
 ): Promise<Map<number, { item: GeminiFilteredItem }>> {
   const enrichedMap = new Map<number, { item: GeminiFilteredItem }>();
-  if (candidates.length === 0 || !isGeminiConfigured()) {
+  if (
+    candidates.length === 0 ||
+    process.env.ENABLE_LIVE_GEMINI_FILTER !== "true" ||
+    !isGeminiConfigured()
+  ) {
     return enrichedMap;
   }
 
@@ -495,14 +479,29 @@ export async function searchLiveOpportunitiesOnDemand(params: {
     }
   }
 
-  // Prefer official Indian .gov.in / .nic.in / .ac.in sources exclusively when available
+  // Prefer official Indian .gov.in / .nic.in / .ac.in sources and reject noisy/generic pages deterministically (0 Gemini tokens)
   const officialOnly = collected.filter((item) => item.isOfficialGovDomain);
-  const prioritized = (officialOnly.length > 0 ? officialOnly : collected).slice(
-    0,
-    params.maxResults ?? 24
+  const candidatePool = officialOnly.length > 0 ? officialOnly : collected;
+
+  const qualityPassed = candidatePool
+    .map((item) => ({
+      item,
+      quality: assessOpportunityQuality({
+        url: item.canonicalUrl,
+        title: item.title,
+        snippet: item.snippet,
+      }),
+    }))
+    .filter((entry) => entry.quality.keep)
+    .sort((a, b) => b.quality.qualityScore - a.quality.qualityScore)
+    .slice(0, params.maxResults ?? 24);
+
+  const prioritized = qualityPassed.map((entry) => entry.item);
+  const qualityScoreByIdx = new Map<number, number>(
+    qualityPassed.map((entry, idx) => [idx, entry.quality.qualityScore])
   );
 
-  // Fast, 4s-capped Gemini filter & cleaner (falls back transparently if unavailable/timed out)
+  // Optional Gemini filter ONLY when explicitly opted in via ENABLE_LIVE_GEMINI_FILTER=true (0 tokens by default)
   const aiMap = await filterAndEnrichWithGemini(prioritized, params);
 
   const scoredResults: { matched: LiveMatchedOpportunity; rankScore: number }[] = [];
@@ -519,8 +518,9 @@ export async function searchLiveOpportunitiesOnDemand(params: {
       eligibility.summaryReason = aiEntry.matchReason;
     }
 
+    const qualityBonus = qualityScoreByIdx.get(idx) ?? 50;
     const rankScore =
-      (aiEntry?.relevanceScore ?? 50) +
+      (aiEntry?.relevanceScore ?? qualityBonus) +
       (eligibility.systemBOutcome === "ELIGIBLE"
         ? 40
         : eligibility.systemBOutcome === "POTENTIALLY_ELIGIBLE"
@@ -530,15 +530,9 @@ export async function searchLiveOpportunitiesOnDemand(params: {
     scoredResults.push({ matched: { opportunity, eligibility }, rankScore });
   });
 
-  // If Gemini filtered out every single item, keep cleaned deterministic fallback
-  const finalResults =
-    scoredResults.length > 0
-      ? scoredResults.sort((a, b) => b.rankScore - a.rankScore).map((r) => r.matched)
-      : prioritized.map((item) => {
-          const opportunity = webResultToOpportunity(item, params.filters);
-          const eligibility = calculateSystemBEligibility(opportunity, effectiveProfile);
-          return { opportunity, eligibility };
-        });
+  const finalResults = scoredResults
+    .sort((a, b) => b.rankScore - a.rankScore)
+    .map((r) => r.matched);
 
   const output: LiveSearchOutput = {
     results: finalResults,

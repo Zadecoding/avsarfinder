@@ -1,6 +1,12 @@
 import { cache } from "react";
 import { createServerSupabaseClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { evaluateEligibility } from "@/lib/eligibility/engine";
+import {
+  assessOpportunityQuality,
+  cleanReadableSummary,
+  cleanReadableTitle,
+  getReadableAuthorityName,
+} from "@/lib/search/quality-filter";
 import type {
   AdSenseConfig,
   EligibilityEvaluationResult,
@@ -38,22 +44,39 @@ function mapRowToOpportunity(row: Record<string, unknown>): OpportunityRecord {
     ? (row.eligibility_rules[0] as Record<string, unknown> | undefined)
     : (row.eligibility_rules as Record<string, unknown> | undefined);
 
+  const sourceUrl = String(row.source_url);
+  let domain = "";
+  try {
+    domain = new URL(sourceUrl).hostname.replace(/^www\./, "");
+  } catch {
+    domain = String(row.authority_name || "");
+  }
+  const cleanTitle = cleanReadableTitle(String(row.title), domain);
+  const rawSummary = (row.summary as string | null) ?? (row.description as string | null) ?? null;
+  const cleanSum = rawSummary
+    ? cleanReadableSummary(rawSummary, cleanTitle, domain)
+    : null;
+  const rawAuthority = String(row.authority_name || domain);
+  const cleanAuthority = rawAuthority.includes(".")
+    ? getReadableAuthorityName(rawAuthority, (row.state_code as string | null) ?? null)
+    : rawAuthority;
+
   return {
     id: String(row.id),
     slug: String(row.slug),
-    title: String(row.title),
-    summary: (row.summary as string | null) ?? null,
-    description: (row.description as string | null) ?? null,
+    title: cleanTitle,
+    summary: cleanSum,
+    description: (row.description as string | null) ? cleanSum : null,
     opportunityType: (row.opportunity_type as OpportunityRecord["opportunityType"]) ?? "other",
     categoryId: (row.category_id as string | null) ?? null,
     subCategory: (row.sub_category as string | null) ?? null,
     sourceId: (row.source_id as string | null) ?? null,
-    sourceUrl: String(row.source_url),
+    sourceUrl,
     canonicalUrl: String(row.canonical_url),
     officialNotificationUrl: (row.official_notification_url as string | null) ?? null,
     officialApplicationUrl: (row.official_application_url as string | null) ?? null,
     pdfUrl: (row.pdf_url as string | null) ?? null,
-    authorityName: String(row.authority_name),
+    authorityName: cleanAuthority,
     departmentName: (row.department_name as string | null) ?? null,
     stateCode: (row.state_code as string | null) ?? null,
     locationText: (row.location_text as string | null) ?? null,
@@ -311,11 +334,19 @@ export async function queryOpportunities(
       : {}),
   };
 
-  return data.map((row) => {
-    const opportunity = mapRowToOpportunity(row as Record<string, unknown>);
-    const eligibility = evaluateEligibility(opportunity, profileForEval);
-    return { opportunity, eligibility };
-  });
+  return data
+    .filter((row) =>
+      assessOpportunityQuality({
+        url: String(row.canonical_url || row.source_url || ""),
+        title: String(row.title || ""),
+        snippet: (row.summary as string | null) ?? (row.description as string | null) ?? "",
+      }).keep
+    )
+    .map((row) => {
+      const opportunity = mapRowToOpportunity(row as Record<string, unknown>);
+      const eligibility = evaluateEligibility(opportunity, profileForEval);
+      return { opportunity, eligibility };
+    });
 }
 
 export async function getOpportunityBySlug(slug: string): Promise<{

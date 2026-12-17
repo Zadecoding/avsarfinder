@@ -22,6 +22,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { findRegionByCodeOrSlug, OPPORTUNITY_TYPE_LABELS } from "@/lib/constants/india";
+import { stripMarkdownAndBoilerplate } from "@/lib/search/quality-filter";
 import type {
   AiEligibilityExplanation,
   EligibilityEvaluationResult,
@@ -296,7 +297,7 @@ export function OpportunityCard({
 
       {opportunity.summary && (
         <p className="mt-2.5 line-clamp-2 text-sm leading-relaxed text-slate-600">
-          {opportunity.summary}
+          {stripMarkdownAndBoilerplate(opportunity.summary)}
         </p>
       )}
 

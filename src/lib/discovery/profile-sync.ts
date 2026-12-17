@@ -1,4 +1,3 @@
-import { findRegionByCodeOrSlug } from "@/lib/constants/india";
 import {
   parseHtmlSourcePage,
   type ExtractedOpportunityCandidate,
@@ -18,6 +17,12 @@ import {
   generateProfileSearchQueries,
   type GeneratedSearchQuery,
 } from "@/lib/search/query-generator";
+import {
+  assessOpportunityQuality,
+  cleanReadableSummary,
+  cleanReadableTitle,
+  getReadableAuthorityName,
+} from "@/lib/search/quality-filter";
 import { checkRobotsAllowed, enforceHostRateLimit } from "@/lib/security/robots";
 import { sanitizeUntrustedText } from "@/lib/security/sanitizer";
 import {
@@ -126,12 +131,7 @@ async function defaultFindRecentUrls(urls: string[]): Promise<Set<string>> {
 }
 
 function buildAuthorityLabel(hostname: string, stateCode?: string | null): string {
-  const cleanHost = hostname.replace(/^www\./i, "");
-  const region = findRegionByCodeOrSlug(stateCode ?? undefined);
-  if (region && region.code !== "IN" && cleanHost.includes(region.name.toLowerCase().split(" ")[0])) {
-    return `${region.name} (${cleanHost})`;
-  }
-  return cleanHost;
+  return getReadableAuthorityName(hostname, stateCode);
 }
 
 function buildCandidateFromPdfSignals(
@@ -141,14 +141,17 @@ function buildCandidateFromPdfSignals(
 ): ExtractedOpportunityCandidate {
   const cleanText = sanitizeUntrustedText(pdfSignals.text, 12000);
   const oppType: OpportunityType = inferOpportunityType(item.title, cleanText);
-  const cleanTitle =
-    sanitizeUntrustedText(item.title, 260) || `Official Notification (${item.domain})`;
+  const cleanTitle = cleanReadableTitle(item.title, item.domain);
+  const cleanSummary = cleanReadableSummary(
+    item.snippet || cleanText.slice(0, 320),
+    cleanTitle,
+    item.domain,
+    pdfSignals.eligibilityHints
+  );
 
   return {
     title: cleanTitle,
-    summary:
-      sanitizeUntrustedText(item.snippet || cleanText.slice(0, 320), 400) ||
-      cleanTitle,
+    summary: cleanSummary,
     opportunityType: oppType,
     authorityName: buildAuthorityLabel(item.domain, stateCode),
     sourceUrl: item.url,
@@ -182,14 +185,17 @@ function buildFallbackCandidateFromSearchItem(
   );
   const extracted = extractEligibilityHintsFromText(`${item.title} ${cleanText}`);
   const oppType: OpportunityType = inferOpportunityType(item.title, cleanText);
-  const cleanTitle =
-    sanitizeUntrustedText(item.title, 260) || `Official Portal (${item.domain})`;
+  const cleanTitle = cleanReadableTitle(item.title, item.domain);
+  const cleanSummary = cleanReadableSummary(
+    item.snippet || cleanText.slice(0, 320),
+    cleanTitle,
+    item.domain,
+    extracted.hints
+  );
 
   return {
     title: cleanTitle,
-    summary:
-      sanitizeUntrustedText(item.snippet || cleanText.slice(0, 320), 400) ||
-      cleanTitle,
+    summary: cleanSummary,
     opportunityType: oppType,
     authorityName: buildAuthorityLabel(item.domain, stateCode),
     sourceUrl: item.url,
@@ -275,6 +281,15 @@ export async function runProfileScopedBackgroundSync(
 
   const candidatesToCrawl = Array.from(officialByUrl.values())
     .filter((item) => {
+      const quality = assessOpportunityQuality({
+        url: item.canonicalUrl,
+        title: item.title,
+        snippet: item.snippet,
+      });
+      if (!quality.keep) {
+        skippedReasons.push(`Low quality (${quality.reason || "filtered"}): ${item.domain}`);
+        return false;
+      }
       if (recentlyChecked.has(item.canonicalUrl)) {
         skippedReasons.push(`Recently checked (<12h): ${item.domain}`);
         return false;
@@ -367,6 +382,16 @@ export async function runProfileScopedBackgroundSync(
     }
 
     for (const candidate of extractedCandidates) {
+      const quality = assessOpportunityQuality({
+        url: candidate.canonicalUrl || candidate.sourceUrl,
+        title: candidate.title,
+        snippet: candidate.summary,
+        opportunityType: candidate.opportunityType,
+      });
+      if (!quality.keep) {
+        skippedReasons.push(`Skipped noisy candidate (${quality.reason || "filtered"}): ${candidate.sourceUrl}`);
+        continue;
+      }
       try {
         canonicalizeUrl(candidate.sourceUrl);
         const saved = await upsertFn(candidate, { probeVerification: false });
