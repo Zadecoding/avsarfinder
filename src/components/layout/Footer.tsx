@@ -46,11 +46,6 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/sources" className="hover:text-white">
-                  Dynamic Source Registry
-                </Link>
-              </li>
-              <li>
                 <Link href="/states/all-india" className="hover:text-white">
                   Central &amp; State Portals
                 </Link>
